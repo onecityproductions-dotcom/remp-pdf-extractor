@@ -5,6 +5,7 @@ import {
   Clock,
   FileText,
   Loader2,
+  PartyPopper,
   Play,
   Square,
   Trash2,
@@ -87,15 +88,20 @@ export default function BatchUploader({
     handleFilesSelected(e.dataTransfer.files);
   };
 
+  const isAllDone = stats.total > 0 && stats.finished === stats.total && !isProcessing;
+
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section className="rounded-2xl border border-indigo-100 bg-white/90 p-6 shadow-sm backdrop-blur-sm">
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            2. Batch PDF Uploader
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-fuchsia-600 text-xs font-bold text-white">
+              2
+            </span>
+            Drop Your PDF Batch
           </h2>
-          <p className="text-sm text-slate-500">
-            Drag and drop up to {MAX_BATCH_FILES.toLocaleString()} PDFs per batch. Files are chunked automatically for serverless extraction.
+          <p className="mt-0.5 text-sm text-slate-500">
+            Up to {MAX_BATCH_FILES.toLocaleString()} PDFs per batch — automatically chunked &amp; parallelized.
           </p>
         </div>
 
@@ -104,7 +110,7 @@ export default function BatchUploader({
             <button
               type="button"
               onClick={onClearQueue}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
             >
               <Trash2 className="h-4 w-4 text-slate-500" />
               Clear Queue
@@ -115,7 +121,7 @@ export default function BatchUploader({
             <button
               type="button"
               onClick={onCancelBatch}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700"
             >
               <Square className="h-4 w-4 fill-current" />
               Stop Batch
@@ -125,10 +131,10 @@ export default function BatchUploader({
               type="button"
               disabled={stats.queued === 0}
               onClick={onStartBatch}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 px-5 py-2 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition hover:scale-[1.02] hover:shadow-lg disabled:cursor-not-allowed disabled:from-slate-300 disabled:via-slate-300 disabled:to-slate-300 disabled:shadow-none disabled:hover:scale-100"
             >
               <Play className="h-4 w-4 fill-current" />
-              Extract {stats.queued > 0 ? `(${stats.queued})` : 'Batch'}
+              Extract {stats.queued > 0 ? `(${stats.queued})` : 'Batch'} 🚀
             </button>
           )}
         </div>
@@ -143,12 +149,12 @@ export default function BatchUploader({
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         onClick={() => !isProcessing && inputRef.current?.click()}
-        className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition ${
+        className={`group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-all duration-200 ${
           isProcessing
             ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-60'
             : isDragging
-              ? 'border-indigo-500 bg-indigo-50/70'
-              : 'border-slate-300 bg-slate-50/50 hover:border-indigo-400 hover:bg-indigo-50/30'
+              ? 'scale-[1.01] border-fuchsia-500 bg-gradient-to-br from-indigo-50 via-fuchsia-50 to-amber-50 shadow-inner'
+              : 'border-indigo-200 bg-gradient-to-br from-slate-50/80 via-indigo-50/30 to-fuchsia-50/30 hover:border-indigo-400 hover:from-indigo-50/60 hover:to-fuchsia-50/50'
         }`}
       >
         <input
@@ -163,19 +169,26 @@ export default function BatchUploader({
             e.target.value = '';
           }}
         />
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">
-          <UploadCloud className="h-6 w-6" />
+        <div
+          className={`mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-white shadow-md shadow-indigo-500/20 transition-transform duration-200 ${
+            isDragging ? 'scale-110 rotate-3' : 'group-hover:scale-105'
+          }`}
+        >
+          <UploadCloud className="h-7 w-7" />
         </div>
-        <p className="text-sm font-semibold text-slate-900">
-          Drop PDF files here, or <span className="text-indigo-600">browse your computer</span>
+        <p className="text-sm font-bold text-slate-900">
+          Drop PDF files here, or{' '}
+          <span className="bg-gradient-to-r from-indigo-600 to-fuchsia-600 bg-clip-text text-transparent">
+            browse your computer
+          </span>
         </p>
         <p className="mt-1 text-xs text-slate-500">
-          Supports bulk selection up to {MAX_BATCH_FILES.toLocaleString()} PDFs per batch • Real-time chunked streaming
+          Bulk upload up to {MAX_BATCH_FILES.toLocaleString()} PDFs • Instant chunking • Zero local setup
         </p>
       </div>
 
       {batchWarning && (
-        <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
           <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
           <span>{batchWarning}</span>
         </div>
@@ -183,46 +196,52 @@ export default function BatchUploader({
 
       {/* Real-time progress bar */}
       {queue.length > 0 && (
-        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
-            <div className="flex items-center gap-2 text-slate-700">
+        <div className="mt-5 rounded-xl border border-indigo-100 bg-gradient-to-br from-slate-50 to-indigo-50/40 p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+            <div className="flex items-center gap-2 text-slate-800">
               {isProcessing ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                  <span>Processing batch...</span>
+                  <Loader2 className="h-4 w-4 animate-spin text-fuchsia-600" />
+                  <span>Crunching PDFs at full speed...</span>
                 </>
-              ) : stats.finished === stats.total ? (
+              ) : isAllDone ? (
                 <>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  <span>Batch complete</span>
+                  <PartyPopper className="h-4 w-4 text-emerald-600" />
+                  <span className="text-emerald-700">
+                    Boom! Batch complete — {stats.completed} extracted!
+                  </span>
                 </>
               ) : (
                 <>
-                  <Clock className="h-4 w-4 text-slate-500" />
-                  <span>Ready to extract</span>
+                  <Clock className="h-4 w-4 text-indigo-500" />
+                  <span>Locked &amp; loaded — hit Extract to roll!</span>
                 </>
               )}
             </div>
 
             <div className="flex items-center gap-3 text-slate-600">
               <span>
-                {stats.finished.toLocaleString()} / {stats.total.toLocaleString()} processed ({stats.percent}%)
+                {stats.finished.toLocaleString()} / {stats.total.toLocaleString()} ({stats.percent}%)
               </span>
               {stats.completed > 0 && (
-                <span className="text-emerald-700">{stats.completed} succeeded</span>
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">
+                  {stats.completed} done
+                </span>
               )}
               {stats.error > 0 && (
-                <span className="text-rose-700">{stats.error} failed</span>
+                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-rose-800">
+                  {stats.error} failed
+                </span>
               )}
             </div>
           </div>
 
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+          <div className="h-3 w-full overflow-hidden rounded-full bg-slate-200/80 p-0.5">
             <div
-              className={`h-full transition-all duration-300 ${
+              className={`h-full rounded-full transition-all duration-300 ${
                 stats.error > 0 && stats.completed === 0
                   ? 'bg-rose-500'
-                  : 'bg-indigo-600'
+                  : 'bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-amber-500 animate-gradient-x'
               }`}
               style={{ width: `${stats.percent}%` }}
             />
@@ -245,10 +264,10 @@ export default function BatchUploader({
                     setStatusFilter(tab.key);
                     setPage(1);
                   }}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                     statusFilter === tab.key
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-white text-slate-600 hover:bg-slate-100'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'bg-white text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'
                   }`}
                 >
                   {tab.label}
@@ -262,18 +281,18 @@ export default function BatchUploader({
                   type="button"
                   disabled={safePage <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100 disabled:opacity-40"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-medium hover:bg-slate-100 disabled:opacity-40"
                 >
                   Prev
                 </button>
-                <span>
+                <span className="font-medium">
                   Page {safePage} of {totalPages}
                 </span>
                 <button
                   type="button"
                   disabled={safePage >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100 disabled:opacity-40"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-medium hover:bg-slate-100 disabled:opacity-40"
                 >
                   Next
                 </button>
@@ -281,7 +300,7 @@ export default function BatchUploader({
             )}
           </div>
 
-          <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+          <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
             {visibleItems.length === 0 ? (
               <li className="px-4 py-3 text-center text-xs text-slate-400">
                 No files match this status filter.
@@ -290,11 +309,11 @@ export default function BatchUploader({
               visibleItems.map((item) => (
                 <li
                   key={item.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs hover:bg-slate-50/70"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <FileText className="h-4 w-4 shrink-0 text-slate-400" />
-                    <span className="truncate font-medium text-slate-800">
+                    <FileText className="h-4 w-4 shrink-0 text-indigo-400" />
+                    <span className="truncate font-semibold text-slate-800">
                       {item.file.name}
                     </span>
                     <span className="shrink-0 text-slate-400">
@@ -304,18 +323,18 @@ export default function BatchUploader({
 
                   <div className="flex shrink-0 items-center gap-2">
                     {item.status === 'queued' && (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-600">
                         Queued
                       </span>
                     )}
                     {item.status === 'processing' && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 font-semibold text-indigo-700">
                         <Loader2 className="h-3 w-3 animate-spin" />
                         Extracting
                       </span>
                     )}
                     {item.status === 'completed' && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-700">
                         <CheckCircle2 className="h-3 w-3" />
                         Extracted
                       </span>
@@ -323,7 +342,7 @@ export default function BatchUploader({
                     {item.status === 'error' && (
                       <span
                         title={item.error || 'Extraction failed'}
-                        className="inline-flex max-w-[240px] items-center gap-1 truncate rounded-full bg-rose-50 px-2 py-0.5 font-medium text-rose-700"
+                        className="inline-flex max-w-[240px] items-center gap-1 truncate rounded-full bg-rose-100 px-2.5 py-0.5 font-semibold text-rose-700"
                       >
                         <AlertCircle className="h-3 w-3 shrink-0" />
                         <span className="truncate">{item.error || 'Error'}</span>

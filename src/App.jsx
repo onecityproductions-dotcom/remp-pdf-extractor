@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Building2, Database, FileSpreadsheet, ShieldCheck } from 'lucide-react';
+import { Building2, Database, FileSpreadsheet, Sparkles, Zap } from 'lucide-react';
 import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
@@ -100,37 +100,49 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="relative min-h-screen overflow-x-hidden bg-gradient-to-br from-indigo-50 via-fuchsia-50/40 to-amber-50/50 text-slate-900">
+      {/* Decorative colorful background blobs */}
+      <div className="pointer-events-none fixed -top-24 -left-24 h-96 w-96 rounded-full bg-indigo-300/25 blur-3xl" />
+      <div className="pointer-events-none fixed top-1/3 -right-24 h-96 w-96 rounded-full bg-fuchsia-300/20 blur-3xl" />
+      <div className="pointer-events-none fixed -bottom-24 left-1/3 h-96 w-96 rounded-full bg-amber-300/20 blur-3xl" />
+
       {/* Top Bar */}
-      <header className="border-b border-slate-200 bg-white">
+      <header className="relative border-b border-indigo-100/80 bg-white/85 backdrop-blur-md">
+        <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-amber-500 animate-gradient-x" />
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white shadow-md shadow-indigo-500/25">
               <Building2 className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight text-slate-900">
-                REMP Batch PDF Extractor
-              </h1>
-              <p className="text-xs text-slate-500">
-                Real Estate Management Partners • Automated Document Intelligence
+              <div className="flex items-center gap-2">
+                <h1 className="bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-xl font-extrabold tracking-tight text-transparent">
+                  REMP PDF Command Center
+                </h1>
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                  <Zap className="h-3 w-3 fill-amber-500 text-amber-600" />
+                  AI Powered
+                </span>
+              </div>
+              <p className="text-xs font-medium text-slate-500">
+                Real Estate Management Partners • Turn messy PDFs into clean leads &amp; deals ✨
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-medium text-slate-700">
-              <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
-              Strict JSON Schema
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 font-semibold text-indigo-700">
+              <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+              {results.length.toLocaleString()} Leads Extracted
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-medium text-slate-700">
-              <FileSpreadsheet className="h-3.5 w-3.5 text-slate-600" />
-              CSV Fallback Ready
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-200 bg-fuchsia-50 px-3 py-1 font-semibold text-fuchsia-700">
+              <FileSpreadsheet className="h-3.5 w-3.5 text-fuchsia-600" />
+              CSV Ready
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-medium ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-semibold ${
                 isSupabaseConfigured
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                   : 'border-amber-200 bg-amber-50 text-amber-800'
               }`}
             >
@@ -142,7 +154,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="relative mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
         <ExtractionConfig
           profileMode={profileMode}
           setProfileMode={setProfileMode}

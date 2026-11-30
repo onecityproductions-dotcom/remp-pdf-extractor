@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   Code2,
+  Copy,
   Database,
   Download,
   Loader2,
@@ -22,6 +24,7 @@ export default function ResultsTable({
   const [docTypeFilter, setDocTypeFilter] = useState('all');
   const [stateFilter, setStateFilter] = useState('all');
   const [selectedRecord, setSelectedRecord] = useState(null);
+  const [copiedJson, setCopiedJson] = useState(false);
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState(null);
@@ -101,7 +104,7 @@ export default function ResultsTable({
       });
       setSyncStatus({
         type: 'success',
-        message: `Successfully synced ${count} record${count === 1 ? '' : 's'} to Supabase.`,
+        message: `Boom! Synced ${count} record${count === 1 ? '' : 's'} to Supabase.`,
       });
     } catch (err) {
       setSyncStatus({
@@ -113,14 +116,24 @@ export default function ResultsTable({
     }
   };
 
+  const handleCopyJson = async () => {
+    if (!selectedRecord) return;
+    await navigator.clipboard.writeText(JSON.stringify(selectedRecord, null, 2));
+    setCopiedJson(true);
+    setTimeout(() => setCopiedJson(false), 1800);
+  };
+
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section className="rounded-2xl border border-indigo-100 bg-white/90 p-6 shadow-sm backdrop-blur-sm">
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            3. Extracted Data Preview &amp; Sync
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-600 text-xs font-bold text-white">
+              3
+            </span>
+            Extracted Leads &amp; Sync
           </h2>
-          <p className="text-sm text-slate-500">
+          <p className="mt-0.5 text-sm text-slate-500">
             Showing {filteredRecords.length.toLocaleString()} of {records.length.toLocaleString()} extracted records.
           </p>
         </div>
@@ -130,7 +143,7 @@ export default function ResultsTable({
             <button
               type="button"
               onClick={onClearResults}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
             >
               <Trash2 className="h-4 w-4 text-slate-500" />
               Clear Results
@@ -141,9 +154,9 @@ export default function ResultsTable({
             type="button"
             disabled={filteredRecords.length === 0}
             onClick={() => exportRecordsToCsv(filteredRecords, customFieldNames)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 shadow-xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-sm font-semibold text-indigo-800 shadow-xs transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
           >
-            <Download className="h-4 w-4 text-slate-600" />
+            <Download className="h-4 w-4" />
             Export CSV
           </button>
 
@@ -156,7 +169,7 @@ export default function ResultsTable({
                 ? 'Push extracted records to Supabase'
                 : 'Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable sync'
             }
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-emerald-500/20 transition hover:from-emerald-700 hover:to-teal-700 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
           >
             {isSyncing ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -170,7 +183,7 @@ export default function ResultsTable({
 
       {syncStatus && (
         <div
-          className={`mb-4 flex items-center justify-between rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
+          className={`mb-4 flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
             syncStatus.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
               : syncStatus.type === 'error'
@@ -195,20 +208,20 @@ export default function ResultsTable({
       {/* Search and filters */}
       <div className="mb-4 flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search name, email, phone, address, brokerage, or file..."
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
           />
         </div>
 
         <select
           value={docTypeFilter}
           onChange={(e) => setDocTypeFilter(e.target.value)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
+          className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
         >
           <option value="all">All Document Types</option>
           {docTypes.map((dt) => (
@@ -221,7 +234,7 @@ export default function ResultsTable({
         <select
           value={stateFilter}
           onChange={(e) => setStateFilter(e.target.value)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
+          className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
         >
           <option value="all">All States</option>
           {states.map((st) => (
@@ -235,7 +248,7 @@ export default function ResultsTable({
       {/* Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200">
         <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-          <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+          <thead className="bg-gradient-to-r from-indigo-50/80 via-slate-50 to-fuchsia-50/60 text-[11px] font-bold uppercase tracking-wider text-slate-600">
             <tr>
               <th className="px-3 py-3">Document Type</th>
               <th className="px-3 py-3">Target Person</th>
@@ -243,7 +256,7 @@ export default function ResultsTable({
               <th className="px-3 py-3">Property Address</th>
               <th className="px-3 py-3">Affiliation / Role</th>
               {customFieldNames.map((field) => (
-                <th key={field} className="px-3 py-3 font-mono">
+                <th key={field} className="px-3 py-3 font-mono text-fuchsia-700">
                   {field}
                 </th>
               ))}
@@ -259,7 +272,7 @@ export default function ResultsTable({
                   className="px-4 py-12 text-center text-sm text-slate-400"
                 >
                   {records.length === 0
-                    ? 'No records extracted yet. Upload PDFs above and click Extract Batch.'
+                    ? 'No leads extracted yet — drop some PDFs above and hit Extract! 🚀'
                     : 'No records match your current search or filter criteria.'}
                 </td>
               </tr>
@@ -277,25 +290,41 @@ export default function ResultsTable({
                 return (
                   <tr
                     key={`${record.meta_data?.source_file}-${idx}`}
-                    className="hover:bg-slate-50/80"
+                    className="transition hover:bg-indigo-50/40"
                   >
                     <td className="px-3 py-2.5 font-medium text-slate-800">
-                      <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                      <span className="inline-flex rounded-full bg-indigo-100/80 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800">
                         {record.document_type || 'Unknown'}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 font-medium text-slate-900">
+                    <td className="px-3 py-2.5 font-semibold text-slate-900">
                       {person.full_name || <span className="text-slate-300">—</span>}
                     </td>
                     <td className="px-3 py-2.5 text-slate-600">
-                      <div className="flex flex-col">
-                        <span>{person.email || <span className="text-slate-300">—</span>}</span>
-                        <span className="text-slate-500">{person.phone || ''}</span>
+                      <div className="flex flex-col gap-0.5">
+                        {person.email ? (
+                          <a
+                            href={`mailto:${person.email}`}
+                            className="font-medium text-indigo-600 hover:underline"
+                          >
+                            {person.email}
+                          </a>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                        {person.phone && (
+                          <a
+                            href={`tel:${person.phone}`}
+                            className="text-slate-500 hover:text-slate-800"
+                          >
+                            {person.phone}
+                          </a>
+                        )}
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-slate-700">
                       <div className="flex flex-col">
-                        <span className="font-medium">
+                        <span className="font-semibold">
                           {prop.street_address || <span className="text-slate-300">—</span>}
                         </span>
                         {cityStateZip && (
@@ -305,25 +334,28 @@ export default function ResultsTable({
                     </td>
                     <td className="px-3 py-2.5 text-slate-700">
                       <div className="flex flex-col">
-                        <span className="font-medium">
+                        <span className="font-semibold">
                           {aff.brokerage_or_entity || <span className="text-slate-300">—</span>}
                         </span>
                         {aff.role && <span className="text-slate-500">{aff.role}</span>}
                       </div>
                     </td>
                     {customFieldNames.map((field) => (
-                      <td key={field} className="px-3 py-2.5 text-slate-700">
+                      <td key={field} className="px-3 py-2.5 font-medium text-fuchsia-900">
                         {custom[field] || <span className="text-slate-300">—</span>}
                       </td>
                     ))}
-                    <td className="max-w-[180px] truncate px-3 py-2.5 text-slate-500" title={record.meta_data?.source_file}>
+                    <td
+                      className="max-w-[180px] truncate px-3 py-2.5 text-slate-500"
+                      title={record.meta_data?.source_file}
+                    >
                       {record.meta_data?.source_file}
                     </td>
                     <td className="px-3 py-2.5 text-right">
                       <button
                         type="button"
                         onClick={() => setSelectedRecord(record)}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
                       >
                         <Code2 className="h-3.5 w-3.5" />
                         JSON
@@ -339,24 +371,43 @@ export default function ResultsTable({
 
       {/* Raw JSON Modal */}
       {selectedRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-indigo-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 bg-gradient-to-r from-indigo-50 to-fuchsia-50 px-5 py-3.5">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">
+                <h3 className="text-sm font-bold text-slate-900">
                   Strict JSON Output
                 </h3>
                 <p className="text-xs text-slate-500">
                   {selectedRecord.meta_data?.source_file}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedRecord(null)}
-                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyJson}
+                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                >
+                  {copiedJson ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRecord(null)}
+                  className="rounded-lg p-1 text-slate-500 hover:bg-white hover:text-slate-800"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
             <pre className="max-h-[70vh] overflow-auto bg-slate-950 p-5 text-xs leading-relaxed text-emerald-300">
               {JSON.stringify(selectedRecord, null, 2)}
