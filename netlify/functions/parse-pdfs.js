@@ -1,0 +1,404 @@
+import { GoogleGenAI } from '@google/genai';
+import pdfParse from 'pdf-parse/lib/pdf-parse.js';
+
+const PROFILE_GUIDANCE = {
+  'Realtor / Stale Listing': [
+    'Target document context: Realtor / Stale Listing (MLS sheets, expired/withdrawn listings, broker flyers, listing agreements).',
+    'target_person should be the listing agent / realtor / primary broker contact.',
+    'associated_property should be the listed subject property address.',
+    'professional_affiliation should capture the brokerage name (brokerage_or_entity) and their title/role (e.g., "Listing Agent", "Managing Broker").',
+  ].join(' '),
+  'Absentee Homeowner': [
+    'Target document context: Absentee Homeowner (tax assessor records, absentee owner mailers, deed/title abstracts, LLC/trust ownership records).',
+    'target_person should be the property owner / trustee / managing member.',
+    'associated_property should be the subject investment/rental property address (not just a PO Box unless that is the only address).',
+    'professional_affiliation should capture any owning LLC, Trust, or Corporate Entity (brokerage_or_entity) and their capacity/role (e.g., "Absentee Owner", "Trustee", "Managing Member").',
+  ].join(' '),
+};
+
+function getEnv(name) {
+  if (typeof Netlify !== 'undefined' && Netlify.env && typeof Netlify.env.get === 'function') {
+    return Netlify.env.get(name);
+  }
+  return process.env[name];
+}
+
+function asString(value) {
+  if (value === null || value === undefined) return '';
+  return String(value).trim();
+}
+
+function buildJsonSchema(customFields = []) {
+  const extractedProperties = {
+    target_person: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['full_name', 'email', 'phone'],
+      properties: {
+        full_name: { type: 'string' },
+        email: { type: 'string' },
+        phone: { type: 'string' },
+      },
+    },
+    associated_property: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['street_address', 'city', 'state', 'zip_code'],
+      properties: {
+        street_address: { type: 'string' },
+        city: { type: 'string' },
+        state: { type: 'string' },
+        zip_code: { type: 'string' },
+      },
+    },
+    professional_affiliation: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['brokerage_or_entity', 'role'],
+      properties: {
+        brokerage_or_entity: { type: 'string' },
+        role: { type: 'string' },
+      },
+    },
+  };
+
+  const requiredExtracted = [
+    'target_person',
+    'associated_property',
+    'professional_affiliation',
+  ];
+
+  if (customFields.length > 0) {
+    const customProps = {};
+    const customRequired = [];
+    for (const field of customFields) {
+      const key = asString(field.name);
+      if (!key) continue;
+      customProps[key] = {
+        type: 'string',
+        description: asString(field.description) || `Extracted value for ${key}`,
+      };
+      customRequired.push(key);
+    }
+    if (customRequired.length > 0) {
+      extractedProperties.custom_fields = {
+        type: 'object',
+        additionalProperties: false,
+        required: customRequired,
+        properties: customProps,
+      };
+      requiredExtracted.push('custom_fields');
+    }
+  }
+
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['document_type', 'extracted_entities', 'meta_data'],
+    properties: {
+      document_type: { type: 'string' },
+      extracted_entities: {
+        type: 'object',
+        additionalProperties: false,
+        required: requiredExtracted,
+        properties: extractedProperties,
+      },
+      meta_data: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['source_file', 'processing_timestamp'],
+        properties: {
+          source_file: { type: 'string' },
+          processing_timestamp: { type: 'string' },
+        },
+      },
+    },
+  };
+}
+
+function buildPrompt({ rawText, fileName, profile, customFields }) {
+  const guidance =
+    PROFILE_GUIDANCE[profile] ||
+    `Target document context: Custom extraction profile "${profile}". Adapt extraction to capture the primary person, property, and entity/affiliation.`;
+
+  const customSection =
+    customFields.length > 0
+      ? `\nAdditional custom fields to extract into extracted_entities.custom_fields:\n${customFields
+          .map((f) => `- ${f.name}: ${f.description || 'Extract exact value from document'}`)
+          .join('\n')}`
+      : '';
+
+  const truncatedText = rawText.slice(0, 40000);
+
+  return [
+    'You are a precision real-estate document data extraction engine for Real Estate Management Partners (REMP).',
+    'Extract structured entities from the raw PDF text below, even if the layout is inconsistent, multi-column, or noisy.',
+    guidance,
+    customSection,
+    'Rules:',
+    '- Return ONLY valid JSON matching the exact schema.',
+    '- Use "" (empty string) for any field not present in the document. Never invent or guess data.',
+    `- Set meta_data.source_file to "${fileName}".`,
+    `- Set meta_data.processing_timestamp to "${new Date().toISOString()}".`,
+    '- Format US states as 2-letter abbreviations when clear (e.g., "FL", "TX").',
+    '',
+    '--- BEGIN RAW PDF TEXT ---',
+    truncatedText,
+    '--- END RAW PDF TEXT ---',
+  ].join('\n');
+}
+
+function normalizeExtractionResult(raw, fileName, customFields = []) {
+  const entities = raw?.extracted_entities ?? {};
+  const person = entities?.target_person ?? {};
+  const property = entities?.associated_property ?? {};
+  const affiliation = entities?.professional_affiliation ?? {};
+
+  const normalized = {
+    document_type: asString(raw?.document_type) || 'Unknown Document',
+    extracted_entities: {
+      target_person: {
+        full_name: asString(person.full_name),
+        email: asString(person.email),
+        phone: asString(person.phone),
+      },
+      associated_property: {
+        street_address: asString(property.street_address),
+        city: asString(property.city),
+        state: asString(property.state),
+        zip_code: asString(property.zip_code),
+      },
+      professional_affiliation: {
+        brokerage_or_entity: asString(affiliation.brokerage_or_entity),
+        role: asString(affiliation.role),
+      },
+    },
+    meta_data: {
+      source_file: fileName,
+      processing_timestamp: new Date().toISOString(),
+    },
+  };
+
+  if (customFields.length > 0) {
+    const customOut = {};
+    const rawCustom = entities?.custom_fields ?? {};
+    for (const field of customFields) {
+      const key = asString(field.name);
+      if (key) {
+        customOut[key] = asString(rawCustom[key]);
+      }
+    }
+    normalized.extracted_entities.custom_fields = customOut;
+  }
+
+  return normalized;
+}
+
+function parseJsonSafely(text) {
+  const cleaned = String(text ?? '')
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/i, '');
+  return JSON.parse(cleaned);
+}
+
+async function extractWithGemini({ prompt, schema, apiKey }) {
+  const ai = new GoogleGenAI({ apiKey });
+  const interaction = await ai.interactions.create({
+    model: getEnv('GEMINI_MODEL') || 'gemini-4-hydrogen',
+    input: prompt,
+    response_format: {
+      type: 'text',
+      mime_type: 'application/json',
+      schema,
+    },
+  });
+
+  const text = interaction.output_text;
+  if (!text) {
+    throw new Error('Gemini returned an empty response.');
+  }
+  return parseJsonSafely(text);
+}
+
+async function extractWithOpenAI({ prompt, schema, apiKey }) {
+  const model = getEnv('OPENAI_MODEL') || 'gpt-4o-mini';
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      messages: [
+        {
+          role: 'system',
+          content: 'You extract structured real-estate data from PDF text into strict JSON.',
+        },
+        { role: 'user', content: prompt },
+      ],
+      response_format: {
+        type: 'json_schema',
+        json_schema: {
+          name: 'remp_pdf_extraction',
+          strict: true,
+          schema,
+        },
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const errBody = await response.text();
+    throw new Error(`OpenAI API error (${response.status}): ${errBody}`);
+  }
+
+  const data = await response.json();
+  const content = data?.choices?.[0]?.message?.content;
+  if (!content) {
+    throw new Error('OpenAI returned an empty response.');
+  }
+  return parseJsonSafely(content);
+}
+
+async function runLlmExtraction({ rawText, fileName, profile, customFields }) {
+  const geminiKey = getEnv('GEMINI_API_KEY');
+  const openaiKey = getEnv('OPENAI_API_KEY');
+  const preferred = (getEnv('LLM_PROVIDER') || '').toLowerCase();
+
+  const schema = buildJsonSchema(customFields);
+  const prompt = buildPrompt({ rawText, fileName, profile, customFields });
+
+  let rawResult;
+  if (preferred === 'openai' && openaiKey) {
+    rawResult = await extractWithOpenAI({ prompt, schema, apiKey: openaiKey });
+  } else if (preferred === 'gemini' && geminiKey) {
+    rawResult = await extractWithGemini({ prompt, schema, apiKey: geminiKey });
+  } else if (geminiKey) {
+    rawResult = await extractWithGemini({ prompt, schema, apiKey: geminiKey });
+  } else if (openaiKey) {
+    rawResult = await extractWithOpenAI({ prompt, schema, apiKey: openaiKey });
+  } else {
+    throw new Error(
+      'Missing LLM API key. Set GEMINI_API_KEY or OPENAI_API_KEY in Netlify environment variables.'
+    );
+  }
+
+  return normalizeExtractionResult(rawResult, fileName, customFields);
+}
+
+async function parseIncomingRequest(req) {
+  const contentType = req.headers.get('content-type') || '';
+
+  if (contentType.includes('multipart/form-data')) {
+    const formData = await req.formData();
+    const profile = asString(formData.get('profile')) || 'Realtor / Stale Listing';
+    const customFieldsRaw = formData.get('customFields');
+    let customFields = [];
+    if (customFieldsRaw) {
+      try {
+        const parsed = JSON.parse(String(customFieldsRaw));
+        if (Array.isArray(parsed)) customFields = parsed;
+      } catch {
+        customFields = [];
+      }
+    }
+
+    const uploaded = formData.getAll('files');
+    const files = [];
+    for (const item of uploaded) {
+      if (item && typeof item.arrayBuffer === 'function') {
+        const arrayBuf = await item.arrayBuffer();
+        files.push({
+          name: item.name || 'document.pdf',
+          buffer: Buffer.from(arrayBuf),
+        });
+      }
+    }
+    return { files, profile, customFields };
+  }
+
+  const body = await req.json();
+  const profile = asString(body?.profile) || 'Realtor / Stale Listing';
+  const customFields = Array.isArray(body?.customFields) ? body.customFields : [];
+  const rawFiles = Array.isArray(body?.files) ? body.files : [];
+
+  const files = rawFiles.map((f) => {
+    const base64 = asString(f.contentBase64).replace(/^data:application\/pdf;base64,/i, '');
+    return {
+      name: asString(f.name) || 'document.pdf',
+      buffer: Buffer.from(base64, 'base64'),
+    };
+  });
+
+  return { files, profile, customFields };
+}
+
+export default async (req) => {
+  if (req.method !== 'POST') {
+    return Response.json(
+      { error: 'Method not allowed. Use POST with multipart/form-data or JSON.' },
+      { status: 405 }
+    );
+  }
+
+  try {
+    const { files, profile, customFields } = await parseIncomingRequest(req);
+
+    if (!files || files.length === 0) {
+      return Response.json(
+        { error: 'No PDF files provided in request.' },
+        { status: 400 }
+      );
+    }
+
+    const results = [];
+    const errors = [];
+
+    for (const file of files) {
+      try {
+        const parsedPdf = await pdfParse(file.buffer);
+        const rawText = asString(parsedPdf?.text);
+
+        if (!rawText) {
+          errors.push({
+            source_file: file.name,
+            error: 'No extractable text found in PDF (file may be a scanned image without OCR).',
+          });
+          continue;
+        }
+
+        const structured = await runLlmExtraction({
+          rawText,
+          fileName: file.name,
+          profile,
+          customFields,
+        });
+        results.push(structured);
+      } catch (fileErr) {
+        errors.push({
+          source_file: file.name,
+          error: fileErr instanceof Error ? fileErr.message : String(fileErr),
+        });
+      }
+    }
+
+    return Response.json({
+      profile,
+      processed: results.length,
+      failed: errors.length,
+      results,
+      errors,
+    });
+  } catch (err) {
+    return Response.json(
+      {
+        error: err instanceof Error ? err.message : 'Unexpected server error while parsing PDFs.',
+      },
+      { status: 500 }
+    );
+  }
+};
