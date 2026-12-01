@@ -57,21 +57,28 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
   let filteredOut = 0;
 
   for (const row of rawRows) {
-    const fullName = pickField(row, [
+    let fullName = pickField(row, [
       'fullname',
       'ownername',
+      'owner1fullname',
       'owner',
       'owner1',
       'name',
       'contactname',
       'agentname',
       'listingagent',
+      'listingagentname',
       'licenseename',
       'registeredagent',
       'officername',
     ]);
-    const email = pickField(row, ['email', 'emailaddress', 'owneremail', 'agentemail']);
-    const phone = pickField(row, ['phone', 'phonenumber', 'mobile', 'cell', 'telephone']);
+    if (!fullName) {
+      const first = pickField(row, ['owner1firstname', 'firstname', 'ownerfirstname']);
+      const last = pickField(row, ['owner1lastname', 'lastname', 'ownerlastname']);
+      fullName = [first, last].filter(Boolean).join(' ');
+    }
+    const email = pickField(row, ['email', 'emailaddress', 'owneremail', 'agentemail', 'listingagentemail']);
+    const phone = pickField(row, ['phone', 'phonenumber', 'mobile', 'cell', 'telephone', 'listingagentphone']);
 
     const streetAddress = pickField(row, [
       'streetaddress',
@@ -91,14 +98,19 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
 
     const mailingAddress = pickField(row, [
       'mailingaddress',
+      'ownermailingaddress',
       'mailaddress',
       'mailaddr',
       'owneraddress',
       'nadadd1',
     ]);
-    const mailingState = pickField(row, ['mailingstate', 'mailstate', 'ownerstate', 'nadstate']);
+    const mailingState = pickField(row, ['mailingstate', 'ownermailingstate', 'mailstate', 'ownerstate', 'nadstate']);
     const entityName = pickField(row, ['entityname', 'brokerage', 'company', 'llc', 'brokerageorentity', 'businessname', 'dbaname']);
     const parcelId = pickField(row, ['parcelid', 'folio', 'apn', 'pin']);
+    const estimatedValue = pickField(row, ['estimatedvalue', 'avm', 'marketvalue']);
+    const openMortgage = pickField(row, ['openmortgagebalance', 'loanamount', 'mortgagebalance', 'totalopenloans']);
+    const equityPct = pickField(row, ['equitypercent', 'estimatedequitypercent', 'equity']);
+    const foreclosureStatus = pickField(row, ['foreclosurestatus', 'preforeclosure', 'auctiondate']);
 
     if (!streetAddress && !fullName) continue;
 
@@ -121,10 +133,15 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     if (/\b(llc|inc|corp|trust|lp|holdings|properties)\b/i.test(fullName || entityName)) {
       distressSignals.push('llc_owned');
     }
+    if (foreclosureStatus) distressSignals.push('pre_foreclosure');
+    if (Number(String(equityPct).replace(/[^0-9.]/g, '')) >= 40) {
+      distressSignals.push('high_equity');
+    }
 
     let score = 45;
     if (isOutOfState) score += 25;
     else if (isDifferentMailing) score += 15;
+    if (foreclosureStatus) score += 15;
     if (email) score += 15;
     if (phone) score += 15;
 
@@ -132,6 +149,9 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     if (mailingAddress) customFields.mailing_address = mailingAddress;
     if (mailingState) customFields.mailing_state = mailingState;
     if (parcelId) customFields.parcel_id = parcelId;
+    if (estimatedValue) customFields.estimated_value = estimatedValue;
+    if (openMortgage) customFields.loan_amount = openMortgage;
+    if (equityPct) customFields.estimated_equity = equityPct;
 
     records.push({
       document_type: `Spreadsheet (${profile})`,

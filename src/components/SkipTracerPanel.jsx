@@ -612,6 +612,7 @@ export default function SkipTracerPanel({
           </div>
           <div className="flex flex-wrap gap-1.5 text-[11px]">
             {[
+              { label: 'Propwire Free CSVs', url: 'https://propwire.com/search' },
               { label: 'DBPR License CSVs (Realtors/Contractors)', url: 'https://www.myfloridalicense.com/datamart/cosmetologyPublicLists.asp' },
               { label: 'FL Sunbiz New LLCs', url: 'https://dos.fl.gov/sunbiz/' },
               { label: 'Hillsborough PAO Bulk', url: 'https://downloads.hcpafl.org/' },
