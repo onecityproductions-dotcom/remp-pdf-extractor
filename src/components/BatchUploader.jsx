@@ -50,6 +50,17 @@ Service Address: 5210 W Hillsborough Ave, Tampa, FL 33634
 Current Carrier: Verizon Business | Wireless Lines: 14 | Business Fiber: 500 Mbps
 Monthly Recurring Charge (MRC): $1,420.00 | Contract End Date: 01/31/2027`,
   },
+  {
+    label: '🏦 Sample Lis Pendens / BPO Source',
+    sourceName: 'Hillsborough Lis Pendens Case #26-CA-004812',
+    text: `IN THE CIRCUIT COURT OF THE THIRTEENTH JUDICIAL CIRCUIT IN AND FOR HILLSBOROUGH COUNTY, FLORIDA
+CASE NO.: 26-CA-004812 | NOTICE OF LIS PENDENS
+PLAINTIFF / SERVICER: Bayview Loan Servicing, LLC (REO & Collateral Valuation Dept.)
+PLAINTIFF LAW FIRM: Kass Shuler, P.A. | Lead Attorney: Jordan Ellis, Esq.
+FIRM ADDRESS: 1505 N Florida Ave, Tampa, FL 33602 | Phone: (813) 555-0148 | Email: jellis@kasslaw-example.com
+DEFENDANT / BORROWER: Robert K. Holloway
+SUBJECT PROPERTY: 8412 N Armenia Ave, Tampa, FL 33604 | Estimated Market Value: $415,000`,
+  },
 ];
 
 function isSupportedFile(file) {
