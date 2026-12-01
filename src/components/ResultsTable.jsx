@@ -8,6 +8,7 @@ import {
   Download,
   Loader2,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import { exportRecordsToCsv } from '../utils/csvExport';
 
 export default function ResultsTable({
   records,
+  setRecords,
   customFields,
   activeProfile,
   onClearResults,
@@ -23,9 +25,11 @@ export default function ResultsTable({
   const [searchQuery, setSearchQuery] = useState('');
   const [docTypeFilter, setDocTypeFilter] = useState('all');
   const [stateFilter, setStateFilter] = useState('all');
+  const [targetTable, setTargetTable] = useState('remp_extracted_records');
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [copiedJson, setCopiedJson] = useState(false);
 
+  const [enrichingIndex, setEnrichingIndex] = useState(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState(null);
 
@@ -96,15 +100,20 @@ export default function ResultsTable({
     setSyncStatus(null);
     try {
       const target = filteredRecords.length > 0 ? filteredRecords : records;
-      const count = await pushRecordsToSupabase(target, activeProfile, (done, total) => {
-        setSyncStatus({
-          type: 'info',
-          message: `Syncing ${done} / ${total} records to Supabase...`,
-        });
-      });
+      const count = await pushRecordsToSupabase(
+        target,
+        activeProfile,
+        (done, total) => {
+          setSyncStatus({
+            type: 'info',
+            message: `Syncing ${done} / ${total} records to ${targetTable}...`,
+          });
+        },
+        targetTable
+      );
       setSyncStatus({
         type: 'success',
-        message: `Boom! Synced ${count} record${count === 1 ? '' : 's'} to Supabase.`,
+        message: `Boom! Synced ${count} record${count === 1 ? '' : 's'} to ${targetTable}.`,
       });
     } catch (err) {
       setSyncStatus({
@@ -113,6 +122,71 @@ export default function ResultsTable({
       });
     } finally {
       setIsSyncing(false);
+    }
+  };
+
+  const handleSkipTraceRow = async (record, originalIdx) => {
+    setEnrichingIndex(originalIdx);
+    setSyncStatus(null);
+    try {
+      const person = record.extracted_entities?.target_person ?? {};
+      const prop = record.extracted_entities?.associated_property ?? {};
+
+      const res = await fetch('/.netlify/functions/enrich-lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          full_name: person.full_name || '',
+          street_address: prop.street_address || '',
+          city: prop.city || '',
+          state: prop.state || '',
+          zip_code: prop.zip_code || '',
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || `Skip-trace failed (${res.status})`);
+      }
+
+      if (setRecords) {
+        setRecords((prev) =>
+          prev.map((item, idx) => {
+            if (idx !== originalIdx) return item;
+            return {
+              ...item,
+              extracted_entities: {
+                ...item.extracted_entities,
+                target_person: {
+                  ...item.extracted_entities?.target_person,
+                  email: data.email || item.extracted_entities?.target_person?.email || '',
+                  phone: data.phone || item.extracted_entities?.target_person?.phone || '',
+                },
+              },
+              meta_data: {
+                ...item.meta_data,
+                enrichment_provider: data.provider,
+                dnc_status: data.dnc_status,
+              },
+            };
+          })
+        );
+      }
+
+      setSyncStatus({
+        type: data.email || data.phone ? 'success' : 'info',
+        message:
+          data.email || data.phone
+            ? `Enriched ${person.full_name || prop.street_address} via ${data.provider} (DNC: ${data.dnc_status}).`
+            : `No non-DNC contact found for ${prop.street_address} (status: ${data.enrichment_status}).`,
+      });
+    } catch (err) {
+      setSyncStatus({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Skip-trace enrichment failed.',
+      });
+    } finally {
+      setEnrichingIndex(null);
     }
   };
 
@@ -160,13 +234,23 @@ export default function ResultsTable({
             Export CSV
           </button>
 
+          <select
+            value={targetTable}
+            onChange={(e) => setTargetTable(e.target.value)}
+            aria-label="Target Supabase Table"
+            className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-900 focus:border-emerald-500 focus:outline-none"
+          >
+            <option value="remp_extracted_records">Table: remp_extracted_records</option>
+            <option value="scraped_leads">Table: scraped_leads (Auto Skip-Trace)</option>
+          </select>
+
           <button
             type="button"
             disabled={filteredRecords.length === 0 || isSyncing}
             onClick={handlePushToSupabase}
             title={
               isSupabaseConfigured
-                ? 'Push extracted records to Supabase'
+                ? `Push extracted records to ${targetTable}`
                 : 'Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable sync'
             }
             className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-emerald-500/20 transition hover:from-emerald-700 hover:to-teal-700 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
@@ -261,7 +345,7 @@ export default function ResultsTable({
                 </th>
               ))}
               <th className="px-3 py-3">Source File</th>
-              <th className="px-3 py-3 text-right">JSON</th>
+              <th className="px-3 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 bg-white">
@@ -278,6 +362,7 @@ export default function ResultsTable({
               </tr>
             ) : (
               filteredRecords.map((record, idx) => {
+                const originalIdx = records.indexOf(record);
                 const person = record.extracted_entities?.target_person ?? {};
                 const prop = record.extracted_entities?.associated_property ?? {};
                 const aff = record.extracted_entities?.professional_affiliation ?? {};
@@ -286,6 +371,8 @@ export default function ResultsTable({
                 const cityStateZip = [prop.city, prop.state, prop.zip_code]
                   .filter(Boolean)
                   .join(', ');
+
+                const needsEnrichment = !person.email || !person.phone;
 
                 return (
                   <tr
@@ -352,14 +439,32 @@ export default function ResultsTable({
                       {record.meta_data?.source_file}
                     </td>
                     <td className="px-3 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRecord(record)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
-                      >
-                        <Code2 className="h-3.5 w-3.5" />
-                        JSON
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        {needsEnrichment && (
+                          <button
+                            type="button"
+                            disabled={enrichingIndex === originalIdx}
+                            onClick={() => handleSkipTraceRow(record, originalIdx)}
+                            title="Skip-trace missing email & mobile number"
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                          >
+                            {enrichingIndex === originalIdx ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Sparkles className="h-3 w-3 text-amber-600" />
+                            )}
+                            Enrich
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRecord(record)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                        >
+                          <Code2 className="h-3.5 w-3.5" />
+                          JSON
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

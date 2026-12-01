@@ -177,6 +177,7 @@ export default function App() {
 
         <ResultsTable
           records={results}
+          setRecords={setResults}
           customFields={customFields}
           activeProfile={activeProfile}
           onClearResults={() => setResults([])}

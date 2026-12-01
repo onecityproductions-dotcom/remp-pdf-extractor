@@ -15,9 +15,14 @@ export const supabase = isSupabaseConfigured
   : null;
 
 /**
- * Push extracted records to Supabase in chunks of 100 rows.
+ * Push extracted records to either `remp_extracted_records` or `scraped_leads` in chunks of 100 rows.
  */
-export async function pushRecordsToSupabase(records, extractionProfile, onProgress) {
+export async function pushRecordsToSupabase(
+  records,
+  extractionProfile,
+  onProgress,
+  targetTable = 'remp_extracted_records'
+) {
   if (!supabase) {
     throw new Error(
       'Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your .env file.'
@@ -33,6 +38,25 @@ export async function pushRecordsToSupabase(records, extractionProfile, onProgre
     const property = record.extracted_entities?.associated_property ?? {};
     const affiliation = record.extracted_entities?.professional_affiliation ?? {};
     const customFields = record.extracted_entities?.custom_fields ?? {};
+
+    if (targetTable === 'scraped_leads') {
+      return {
+        full_name: person.full_name || '',
+        email: person.email || null,
+        phone: person.phone || null,
+        street_address: property.street_address || '',
+        city: property.city || '',
+        state: property.state || '',
+        zip_code: property.zip_code || '',
+        mailing_address: customFields.mailing_address || '',
+        mailing_state: customFields.mailing_state || '',
+        entity_name: affiliation.brokerage_or_entity || '',
+        enrichment_status: person.email && person.phone ? 'complete' : 'pending',
+        campaign_status: person.email ? 'pending' : 'awaiting_enrichment',
+        source_file: record.meta_data?.source_file || '',
+        raw_payload: record,
+      };
+    }
 
     return {
       document_type: record.document_type || 'Unknown Document',
@@ -59,9 +83,7 @@ export async function pushRecordsToSupabase(records, extractionProfile, onProgre
 
   for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
     const chunk = rows.slice(i, i + CHUNK_SIZE);
-    const { error } = await supabase
-      .from('remp_extracted_records')
-      .insert(chunk);
+    const { error } = await supabase.from(targetTable).insert(chunk);
 
     if (error) {
       throw new Error(`Supabase sync failed at row ${i + 1}: ${error.message}`);

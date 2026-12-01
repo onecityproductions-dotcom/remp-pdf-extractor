@@ -1,5 +1,6 @@
--- Run this SQL in your Supabase project's SQL Editor to create the target table.
+-- Run this SQL in your Supabase project's SQL Editor.
 
+-- 1. Core extracted PDF records table
 create table if not exists public.remp_extracted_records (
   id uuid primary key default gen_random_uuid(),
   document_type text not null,
@@ -16,9 +17,19 @@ create table if not exists public.remp_extracted_records (
   custom_fields jsonb not null default '{}'::jsonb,
   raw_payload jsonb not null,
   source_file text not null,
+  dnc_status text not null default 'pending',
+  enrichment_status text not null default 'pending',
+  campaign_status text not null default 'pending',
+  enriched_at timestamptz,
   processing_timestamp timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
+
+alter table public.remp_extracted_records
+  add column if not exists dnc_status text not null default 'pending',
+  add column if not exists enrichment_status text not null default 'pending',
+  add column if not exists campaign_status text not null default 'pending',
+  add column if not exists enriched_at timestamptz;
 
 create index if not exists idx_remp_records_source_file
   on public.remp_extracted_records (source_file);
@@ -26,12 +37,61 @@ create index if not exists idx_remp_records_source_file
 create index if not exists idx_remp_records_state_city
   on public.remp_extracted_records (property_state, property_city);
 
--- Enable Row Level Security (adjust policies for your auth model)
 alter table public.remp_extracted_records enable row level security;
 
+drop policy if exists "Allow anon insert and select for REMP extractor" on public.remp_extracted_records;
 create policy "Allow anon insert and select for REMP extractor"
   on public.remp_extracted_records
   for all
   to anon, authenticated
   using (true)
   with check (true);
+
+-- 2. Absentee / Skip-Trace Enrichment Leads table (for Supabase Database Webhook -> netlify/functions/enrich-lead)
+create table if not exists public.scraped_leads (
+  id uuid primary key default gen_random_uuid(),
+  full_name text not null default '',
+  email text,
+  phone text,
+  street_address text not null default '',
+  city text not null default '',
+  state text not null default '',
+  zip_code text not null default '',
+  mailing_address text not null default '',
+  mailing_state text not null default '',
+  entity_name text not null default '',
+  dnc_status text not null default 'pending',
+  enrichment_provider text not null default '',
+  enrichment_status text not null default 'pending',
+  enrichment_notes text not null default '',
+  campaign_status text not null default 'pending',
+  source_file text not null default '',
+  raw_payload jsonb not null default '{}'::jsonb,
+  raw_enrichment jsonb not null default '{}'::jsonb,
+  enriched_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_scraped_leads_campaign
+  on public.scraped_leads (campaign_status)
+  where email is not null;
+
+create index if not exists idx_scraped_leads_state_city
+  on public.scraped_leads (state, city);
+
+alter table public.scraped_leads enable row level security;
+
+drop policy if exists "Allow anon access for scraped_leads" on public.scraped_leads;
+create policy "Allow anon access for scraped_leads"
+  on public.scraped_leads
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+-- Webhook setup in Supabase Dashboard -> Database -> Webhooks:
+--   Name: enrich_missing_lead_contact
+--   Table: scraped_leads
+--   Events: INSERT
+--   URL: https://remp-pdf-extractor.netlify.app/.netlify/functions/enrich-lead
+--   Optional Header: x-webhook-secret: <your SUPABASE_WEBHOOK_SECRET>
