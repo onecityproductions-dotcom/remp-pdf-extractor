@@ -19,6 +19,58 @@ function isBusinessEntity(name) {
   );
 }
 
+/**
+ * Attempt to resolve a Florida LLC/Corp's Registered Agent or Officer name from Sunbiz.
+ * Gracefully returns null if Sunbiz is unreachable, times out, or returns no match.
+ */
+async function resolveFloridaSunbizAgent(entityName) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+
+    const searchUrl = `https://search.sunbiz.org/Inquiry/CorporationSearch/SearchResults?inquiryType=EntityName&searchNameOrder=&searchTerm=${encodeURIComponent(entityName)}`;
+    const searchRes = await fetch(searchUrl, {
+      headers: { 'User-Agent': 'REMP-Lead-Enricher/1.0' },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!searchRes.ok) return null;
+
+    const searchHtml = await searchRes.text();
+    const detailMatch = searchHtml.match(/href="(\/Inquiry\/CorporationSearch\/SearchResultDetail[^"]+)"/i);
+    if (!detailMatch) return null;
+
+    const detailController = new AbortController();
+    const detailTimer = setTimeout(() => detailController.abort(), 4500);
+    const detailRes = await fetch(`https://search.sunbiz.org${detailMatch[1].replace(/&amp;/g, '&')}`, {
+      headers: { 'User-Agent': 'REMP-Lead-Enricher/1.0' },
+      signal: detailController.signal,
+    });
+    clearTimeout(detailTimer);
+    if (!detailRes.ok) return null;
+
+    const detailHtml = await detailRes.text();
+    // Look for Registered Agent Name or Officer/Director Name block
+    const agentMatch =
+      detailHtml.match(/Registered Agent Name &amp; Address<\/span>\s*<span>([^<]+)<\/span>/i) ||
+      detailHtml.match(/Registered Agent Name & Address<\/span>\s*<span>([^<]+)<\/span>/i) ||
+      detailHtml.match(/Officer\/Director Detail[\s\S]{0,600}?<span>([A-Z][A-Za-z\s,.'-]+)<\/span>/i);
+
+    if (!agentMatch) return null;
+    const rawAgent = asString(agentMatch[1]).replace(/\s+/g, ' ');
+    if (!rawAgent || isBusinessEntity(rawAgent)) return null;
+
+    // Sunbiz often formats as "LAST, FIRST M" -> flip to "FIRST M LAST"
+    if (rawAgent.includes(',')) {
+      const [last, first] = rawAgent.split(',').map((s) => s.trim());
+      if (first && last) return `${first} ${last}`;
+    }
+    return rawAgent;
+  } catch {
+    return null;
+  }
+}
+
 function splitName(fullName) {
   const parts = asString(fullName).split(/\s+/).filter(Boolean);
   if (parts.length === 0) return { firstName: '', lastName: '' };
@@ -250,14 +302,25 @@ export default async (req) => {
     }
 
     const notes = [];
+    let lookupName = fullName;
     if (isBusinessEntity(fullName)) {
-      notes.push(
-        `Entity "${fullName}" detected as corporate/LLC. Verify Registered Agent or Managing Member on Sunbiz if personal match is missing.`
-      );
+      if (!state || state.toUpperCase() === 'FL') {
+        const resolvedAgent = await resolveFloridaSunbizAgent(fullName);
+        if (resolvedAgent) {
+          lookupName = resolvedAgent;
+          notes.push(`Resolved FL Sunbiz Registered Agent/Officer: "${resolvedAgent}" for "${fullName}".`);
+        } else {
+          notes.push(
+            `Entity "${fullName}" detected as corporate/LLC. Sunbiz auto-lookup found no individual agent; verify manually if needed.`
+          );
+        }
+      } else {
+        notes.push(`Entity "${fullName}" detected as corporate/LLC.`);
+      }
     }
 
     const traceResult = await runSkipTrace({
-      fullName,
+      fullName: lookupName,
       streetAddress,
       city,
       state,

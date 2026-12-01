@@ -4,15 +4,27 @@ import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
 import SkipTracerPanel from './components/SkipTracerPanel';
-import { isSupabaseConfigured } from './lib/supabaseClient';
+import {
+  fetchExistingPropertyAddresses,
+  isSupabaseConfigured,
+  normalizeAddressKey,
+} from './lib/supabaseClient';
 import { processPdfBatch } from './utils/batchProcessor';
+import { parseSpreadsheetFile } from './utils/spreadsheetParser';
 
 const MAX_BATCH_FILES = 1000;
+
+function isSpreadsheet(fileName) {
+  const lower = (fileName || '').toLowerCase();
+  return lower.endsWith('.csv') || lower.endsWith('.xlsx') || lower.endsWith('.xls');
+}
 
 export default function App() {
   const [profileMode, setProfileMode] = useState('Realtor / Stale Listing');
   const [customProfileName, setCustomProfileName] = useState('');
   const [customFields, setCustomFields] = useState([]);
+  const [absenteeOnly, setAbsenteeOnly] = useState(false);
+  const [dedupeEnabled, setDedupeEnabled] = useState(true);
 
   const [queue, setQueue] = useState([]);
   const [results, setResults] = useState([]);
@@ -25,6 +37,26 @@ export default function App() {
     profileMode === 'Custom'
       ? customProfileName.trim() || 'Custom Extraction'
       : profileMode;
+
+  const appendDeduplicatedResults = (incoming, existingSet) => {
+    let skipped = 0;
+    const accepted = [];
+    for (const rec of incoming) {
+      const addrKey = normalizeAddressKey(
+        rec.extracted_entities?.associated_property?.street_address
+      );
+      if (dedupeEnabled && addrKey && existingSet.has(addrKey)) {
+        skipped += 1;
+        continue;
+      }
+      if (addrKey) existingSet.add(addrKey);
+      accepted.push(rec);
+    }
+    if (accepted.length > 0) {
+      setResults((prev) => [...prev, ...accepted]);
+    }
+    return skipped;
+  };
 
   const handleAddFiles = (newFiles) => {
     setBatchWarning('');
@@ -66,28 +98,98 @@ export default function App() {
     setIsProcessing(true);
     setBatchWarning('');
 
-    await processPdfBatch({
-      items: pendingItems,
-      profile: activeProfile,
-      customFields: customFields.map(({ name, description }) => ({
-        name,
-        description,
-      })),
-      signal: controller.signal,
-      onItemStatus: (id, status, error) => {
+    const existingAddresses = dedupeEnabled
+      ? await fetchExistingPropertyAddresses().catch(() => new Set())
+      : new Set();
+
+    for (const r of results) {
+      const k = normalizeAddressKey(r.extracted_entities?.associated_property?.street_address);
+      if (k) existingAddresses.add(k);
+    }
+
+    let totalSkippedDupes = 0;
+
+    // 1. Process CSV / Excel spreadsheets client-side (zero LLM cost)
+    const spreadsheetItems = pendingItems.filter((item) => isSpreadsheet(item.file.name));
+    for (const item of spreadsheetItems) {
+      setQueue((prev) =>
+        prev.map((q) => (q.id === item.id ? { ...q, status: 'processing', error: null } : q))
+      );
+      try {
+        const parsed = await parseSpreadsheetFile(item.file, {
+          absenteeOwnerOnly: absenteeOnly,
+          profile: activeProfile,
+        });
+        totalSkippedDupes += appendDeduplicatedResults(parsed.records, existingAddresses);
         setQueue((prev) =>
-          prev.map((item) =>
-            item.id === id ? { ...item, status, error } : item
+          prev.map((q) => (q.id === item.id ? { ...q, status: 'completed', error: null } : q))
+        );
+      } catch (err) {
+        setQueue((prev) =>
+          prev.map((q) =>
+            q.id === item.id
+              ? { ...q, status: 'error', error: err instanceof Error ? err.message : 'Parse error' }
+              : q
           )
         );
-      },
-      onResults: (batchRecords) => {
-        setResults((prev) => [...prev, ...batchRecords]);
-      },
-    });
+      }
+    }
+
+    // 2. Process PDFs & Images via Netlify Function (with Vision OCR fallback)
+    const documentItems = pendingItems.filter((item) => !isSpreadsheet(item.file.name));
+    if (documentItems.length > 0) {
+      await processPdfBatch({
+        items: documentItems,
+        profile: activeProfile,
+        customFields: customFields.map(({ name, description }) => ({
+          name,
+          description,
+        })),
+        signal: controller.signal,
+        onItemStatus: (id, status, error) => {
+          setQueue((prev) =>
+            prev.map((item) => (item.id === id ? { ...item, status, error } : item))
+          );
+        },
+        onResults: (batchRecords) => {
+          totalSkippedDupes += appendDeduplicatedResults(batchRecords, existingAddresses);
+        },
+      });
+    }
+
+    if (totalSkippedDupes > 0) {
+      setBatchWarning(
+        `Deduplication skipped ${totalSkippedDupes} duplicate propert${totalSkippedDupes === 1 ? 'y' : 'ies'} already in your table or Supabase.`
+      );
+    }
 
     abortRef.current = null;
     setIsProcessing(false);
+  };
+
+  const handleExtractPastedText = async (rawText, sourceName) => {
+    setBatchWarning('');
+    const response = await fetch('/.netlify/functions/parse-pdfs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        rawText,
+        sourceName,
+        profile: activeProfile,
+        customFields: customFields.map(({ name, description }) => ({
+          name,
+          description,
+        })),
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setBatchWarning(data?.error || 'Failed to extract pasted text.');
+      return;
+    }
+    if (Array.isArray(data.results) && data.results.length > 0) {
+      setResults((prev) => [...prev, ...data.results]);
+    }
   };
 
   const handleCancelBatch = () => {
@@ -102,12 +204,10 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-gradient-to-br from-indigo-50 via-fuchsia-50/40 to-amber-50/50 text-slate-900">
-      {/* Decorative colorful background blobs */}
       <div className="pointer-events-none fixed -top-24 -left-24 h-96 w-96 rounded-full bg-indigo-300/25 blur-3xl" />
       <div className="pointer-events-none fixed top-1/3 -right-24 h-96 w-96 rounded-full bg-fuchsia-300/20 blur-3xl" />
       <div className="pointer-events-none fixed -bottom-24 left-1/3 h-96 w-96 rounded-full bg-amber-300/20 blur-3xl" />
 
-      {/* Top Bar */}
       <header className="relative border-b border-indigo-100/80 bg-white/85 backdrop-blur-md">
         <div className="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-amber-500 animate-gradient-x" />
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
@@ -126,7 +226,7 @@ export default function App() {
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-500">
-                Real Estate Management Partners • Turn messy PDFs into clean leads &amp; deals ✨
+                Real Estate Management Partners • PDFs, Vision OCR, CSV/Excel &amp; Skip-Tracing ✨
               </p>
             </div>
           </div>
@@ -154,7 +254,6 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="relative mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
         <ExtractionConfig
           profileMode={profileMode}
@@ -163,6 +262,10 @@ export default function App() {
           setCustomProfileName={setCustomProfileName}
           customFields={customFields}
           setCustomFields={setCustomFields}
+          absenteeOnly={absenteeOnly}
+          setAbsenteeOnly={setAbsenteeOnly}
+          dedupeEnabled={dedupeEnabled}
+          setDedupeEnabled={setDedupeEnabled}
           disabled={isProcessing}
         />
 
@@ -172,6 +275,7 @@ export default function App() {
           onClearQueue={handleClearQueue}
           onStartBatch={handleStartBatch}
           onCancelBatch={handleCancelBatch}
+          onExtractPastedText={handleExtractPastedText}
           isProcessing={isProcessing}
           batchWarning={batchWarning}
         />

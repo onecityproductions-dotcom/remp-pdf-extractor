@@ -1,13 +1,23 @@
 import { useState } from 'react';
-import { Building2, Home, Plus, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
+import {
+  Building2,
+  Factory,
+  FileWarning,
+  Gavel,
+  Home,
+  Plus,
+  Scale,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 
 const PRESET_PROFILES = [
   {
     id: 'Realtor / Stale Listing',
     label: 'Realtor / Stale Listing',
     badge: 'MLS & Brokers',
-    description:
-      'Extracts listing agent contact info, brokerage affiliation, and subject property address from MLS sheets, expired listings, or flyers.',
+    description: 'Listing agent contact, brokerage affiliation, and subject property from MLS or flyers.',
     icon: Building2,
     activeCard: 'border-indigo-500 bg-gradient-to-br from-indigo-50 to-sky-50 ring-2 ring-indigo-500/30 shadow-sm',
     activeIcon: 'bg-gradient-to-br from-indigo-600 to-sky-500 text-white shadow-sm',
@@ -17,19 +27,57 @@ const PRESET_PROFILES = [
     id: 'Absentee Homeowner',
     label: 'Absentee Homeowner',
     badge: 'Owners & LLCs',
-    description:
-      'Extracts property owner / trustee details, LLC or corporate entity, and investment property address from tax rolls or title records.',
+    description: 'Property owner / trustee details, LLC entity, and investment address from tax rolls.',
     icon: Home,
     activeCard: 'border-emerald-500 bg-gradient-to-br from-emerald-50 to-teal-50 ring-2 ring-emerald-500/30 shadow-sm',
     activeIcon: 'bg-gradient-to-br from-emerald-600 to-teal-500 text-white shadow-sm',
     badgeClass: 'bg-emerald-100 text-emerald-700',
   },
   {
+    id: 'Probate & Estate Filings',
+    label: 'Probate & Estate',
+    badge: 'High Motivation',
+    description: 'Personal representative, executor, or probate attorney + estate property address.',
+    icon: Scale,
+    activeCard: 'border-violet-500 bg-gradient-to-br from-violet-50 to-purple-50 ring-2 ring-violet-500/30 shadow-sm',
+    activeIcon: 'bg-gradient-to-br from-violet-600 to-purple-500 text-white shadow-sm',
+    badgeClass: 'bg-violet-100 text-violet-700',
+  },
+  {
+    id: 'Pre-Foreclosure / Lis Pendens',
+    label: 'Pre-Foreclosure',
+    badge: 'Lis Pendens',
+    description: 'Defendant homeowner, foreclosing lender/attorney, and distressed property address.',
+    icon: Gavel,
+    activeCard: 'border-rose-500 bg-gradient-to-br from-rose-50 to-orange-50 ring-2 ring-rose-500/30 shadow-sm',
+    activeIcon: 'bg-gradient-to-br from-rose-600 to-orange-500 text-white shadow-sm',
+    badgeClass: 'bg-rose-100 text-rose-700',
+  },
+  {
+    id: 'Tax Delinquent / Code Violation',
+    label: 'Tax / Code Liens',
+    badge: 'Distressed',
+    description: 'Delinquent owner, LLC/trust, and cited property from tax or municipal lien lists.',
+    icon: FileWarning,
+    activeCard: 'border-amber-500 bg-gradient-to-br from-amber-50 to-yellow-50 ring-2 ring-amber-500/30 shadow-sm',
+    activeIcon: 'bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-sm',
+    badgeClass: 'bg-amber-100 text-amber-800',
+  },
+  {
+    id: 'Commercial / Multifamily',
+    label: 'Commercial / Multi',
+    badge: 'Rent Rolls & OMs',
+    description: 'Owner/syndicator, management company, and commercial asset details.',
+    icon: Factory,
+    activeCard: 'border-cyan-500 bg-gradient-to-br from-cyan-50 to-sky-50 ring-2 ring-cyan-500/30 shadow-sm',
+    activeIcon: 'bg-gradient-to-br from-cyan-600 to-sky-500 text-white shadow-sm',
+    badgeClass: 'bg-cyan-100 text-cyan-800',
+  },
+  {
     id: 'Custom',
     label: 'Custom Profile',
     badge: 'Build Your Own',
-    description:
-      'Define your own extraction profile name and custom target fields on the fly.',
+    description: 'Define your own extraction profile name and custom target fields on the fly.',
     icon: SlidersHorizontal,
     activeCard: 'border-fuchsia-500 bg-gradient-to-br from-fuchsia-50 to-amber-50 ring-2 ring-fuchsia-500/30 shadow-sm',
     activeIcon: 'bg-gradient-to-br from-fuchsia-600 to-amber-500 text-white shadow-sm',
@@ -43,6 +91,7 @@ const QUICK_CUSTOM_FIELDS = [
   { name: 'parcel_id', description: 'County parcel / APN number' },
   { name: 'mailing_address', description: 'Owner mailing address if different from property' },
   { name: 'year_built', description: 'Year the property was built' },
+  { name: 'auction_date', description: 'Foreclosure or tax deed auction date' },
 ];
 
 export default function ExtractionConfig({
@@ -52,6 +101,10 @@ export default function ExtractionConfig({
   setCustomProfileName,
   customFields,
   setCustomFields,
+  absenteeOnly,
+  setAbsenteeOnly,
+  dedupeEnabled,
+  setDedupeEnabled,
   disabled,
 }) {
   const [newFieldName, setNewFieldName] = useState('');
@@ -99,7 +152,7 @@ export default function ExtractionConfig({
             Pick Your Extraction Vibe
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">
-            Choose a REMP profile or mix in custom fields on the fly.
+            Choose a REMP profile, enable smart filters, or add custom fields on the fly.
           </p>
         </div>
         <div className="mt-2 sm:mt-0">
@@ -122,7 +175,7 @@ export default function ExtractionConfig({
         </div>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {PRESET_PROFILES.map((preset) => {
           const Icon = preset.icon;
           const active = profileMode === preset.id;
@@ -132,16 +185,16 @@ export default function ExtractionConfig({
               type="button"
               disabled={disabled}
               onClick={() => setProfileMode(preset.id)}
-              className={`group flex flex-col items-start rounded-xl border p-4 text-left transition-all duration-200 ${
+              className={`group flex flex-col items-start rounded-xl border p-3.5 text-left transition-all duration-200 ${
                 active
                   ? preset.activeCard
                   : 'border-slate-200 bg-white hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm'
               } disabled:cursor-not-allowed disabled:opacity-60`}
             >
-              <div className="mb-2.5 flex w-full items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
+              <div className="mb-2 flex w-full items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
                   <span
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                    className={`flex h-8 w-8 items-center justify-center rounded-xl transition ${
                       active
                         ? preset.activeIcon
                         : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200'
@@ -149,24 +202,49 @@ export default function ExtractionConfig({
                   >
                     <Icon className="h-4 w-4" />
                   </span>
-                  <span className="text-sm font-bold text-slate-900">
+                  <span className="text-xs font-bold text-slate-900">
                     {preset.label}
                   </span>
                 </div>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                  className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
                     active ? preset.badgeClass : 'bg-slate-100 text-slate-500'
                   }`}
                 >
                   {preset.badge}
                 </span>
               </div>
-              <p className="text-xs leading-relaxed text-slate-600">
+              <p className="text-[11px] leading-relaxed text-slate-600">
                 {preset.description}
               </p>
             </button>
           );
         })}
+      </div>
+
+      {/* Smart Ingestion Toggles */}
+      <div className="mt-4 flex flex-wrap gap-3">
+        <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/50 px-3.5 py-2 text-xs font-semibold text-emerald-900">
+          <input
+            type="checkbox"
+            checked={absenteeOnly}
+            disabled={disabled}
+            onChange={(e) => setAbsenteeOnly(e.target.checked)}
+            className="h-4 w-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
+          />
+          <span>Absentee Owner Filter (CSV/Excel: Mailing ≠ Site or Out-of-State)</span>
+        </label>
+
+        <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/50 px-3.5 py-2 text-xs font-semibold text-indigo-900">
+          <input
+            type="checkbox"
+            checked={dedupeEnabled}
+            disabled={disabled}
+            onChange={(e) => setDedupeEnabled(e.target.checked)}
+            className="h-4 w-4 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          <span>Deduplicate vs. Supabase (skip already-saved addresses)</span>
+        </label>
       </div>
 
       {profileMode === 'Custom' && (
@@ -183,7 +261,7 @@ export default function ExtractionConfig({
             disabled={disabled}
             value={customProfileName}
             onChange={(e) => setCustomProfileName(e.target.value)}
-            placeholder="e.g., Commercial Multifamily Lead"
+            placeholder="e.g., Wholesaler JV Deal Sheet"
             className="mt-1.5 w-full rounded-lg border border-fuchsia-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-fuchsia-500 focus:outline-none focus:ring-2 focus:ring-fuchsia-500/20 disabled:bg-slate-100"
           />
         </div>
@@ -200,7 +278,6 @@ export default function ExtractionConfig({
           </span>
         </div>
 
-        {/* One-click quick field chips */}
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-medium text-slate-400">Quick add:</span>
           {QUICK_CUSTOM_FIELDS.map((qf) => {

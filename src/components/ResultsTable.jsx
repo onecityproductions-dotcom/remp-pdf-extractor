@@ -334,6 +334,7 @@ export default function ResultsTable({
         <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
           <thead className="bg-gradient-to-r from-indigo-50/80 via-slate-50 to-fuchsia-50/60 text-[11px] font-bold uppercase tracking-wider text-slate-600">
             <tr>
+              <th className="px-3 py-3">Score &amp; Signals</th>
               <th className="px-3 py-3">Document Type</th>
               <th className="px-3 py-3">Target Person</th>
               <th className="px-3 py-3">Contact</th>
@@ -352,11 +353,11 @@ export default function ResultsTable({
             {filteredRecords.length === 0 ? (
               <tr>
                 <td
-                  colSpan={7 + customFieldNames.length}
+                  colSpan={8 + customFieldNames.length}
                   className="px-4 py-12 text-center text-sm text-slate-400"
                 >
                   {records.length === 0
-                    ? 'No leads extracted yet — drop some PDFs above and hit Extract! 🚀'
+                    ? 'No leads extracted yet — drop PDFs, CSVs, or images above and hit Extract! 🚀'
                     : 'No records match your current search or filter criteria.'}
                 </td>
               </tr>
@@ -367,6 +368,10 @@ export default function ResultsTable({
                 const prop = record.extracted_entities?.associated_property ?? {};
                 const aff = record.extracted_entities?.professional_affiliation ?? {};
                 const custom = record.extracted_entities?.custom_fields ?? {};
+                const score = record.meta_data?.lead_score ?? 50;
+                const signals = Array.isArray(record.meta_data?.distress_signals)
+                  ? record.meta_data.distress_signals
+                  : [];
 
                 const cityStateZip = [prop.city, prop.state, prop.zip_code]
                   .filter(Boolean)
@@ -374,11 +379,39 @@ export default function ResultsTable({
 
                 const needsEnrichment = !person.email || !person.phone;
 
+                const scoreColor =
+                  score >= 80
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : score >= 60
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-slate-100 text-slate-700';
+
                 return (
                   <tr
                     key={`${record.meta_data?.source_file}-${idx}`}
                     className="transition hover:bg-indigo-50/40"
                   >
+                    <td className="px-3 py-2.5">
+                      <div className="flex flex-col gap-1">
+                        <span
+                          className={`inline-flex w-fit rounded-full px-2 py-0.5 text-[11px] font-bold ${scoreColor}`}
+                        >
+                          {score}/100
+                        </span>
+                        {signals.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {signals.slice(0, 2).map((sig) => (
+                              <span
+                                key={sig}
+                                className="rounded bg-fuchsia-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-fuchsia-700"
+                              >
+                                {sig}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-3 py-2.5 font-medium text-slate-800">
                       <span className="inline-flex rounded-full bg-indigo-100/80 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800">
                         {record.document_type || 'Unknown'}

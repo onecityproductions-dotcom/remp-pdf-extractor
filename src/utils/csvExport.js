@@ -22,6 +22,8 @@ export function exportRecordsToCsv(records, customFieldNames = []) {
 
   const headers = [
     'document_type',
+    'lead_score',
+    'distress_signals',
     'full_name',
     'email',
     'phone',
@@ -45,6 +47,8 @@ export function exportRecordsToCsv(records, customFieldNames = []) {
 
     const cells = [
       record.document_type ?? '',
+      meta.lead_score ?? '',
+      Array.isArray(meta.distress_signals) ? meta.distress_signals.join('; ') : '',
       person.full_name ?? '',
       person.email ?? '',
       person.phone ?? '',

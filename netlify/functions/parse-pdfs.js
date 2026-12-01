@@ -14,6 +14,30 @@ const PROFILE_GUIDANCE = {
     'associated_property should be the subject investment/rental property address (not just a PO Box unless that is the only address).',
     'professional_affiliation should capture any owning LLC, Trust, or Corporate Entity (brokerage_or_entity) and their capacity/role (e.g., "Absentee Owner", "Trustee", "Managing Member").',
   ].join(' '),
+  'Probate & Estate Filings': [
+    'Target document context: Probate & Estate Filings (letters of administration, probate petitions, estate notices, death-related property transfers).',
+    'target_person should be the Personal Representative, Executor, Administrator, or Estate Attorney.',
+    'associated_property should be the decedent/estate real property address.',
+    'professional_affiliation should capture the law firm, estate entity, or court role (e.g., "Personal Representative", "Probate Attorney").',
+  ].join(' '),
+  'Pre-Foreclosure / Lis Pendens': [
+    'Target document context: Pre-Foreclosure / Lis Pendens (lis pendens notices, default notices, foreclosure auction sheets).',
+    'target_person should be the property owner / defendant borrower.',
+    'associated_property should be the distressed subject property address.',
+    'professional_affiliation should capture the foreclosing lender/servicer or plaintiff law firm if listed, and role (e.g., "Defendant / Owner").',
+  ].join(' '),
+  'Tax Delinquent / Code Violation': [
+    'Target document context: Tax Delinquent / Code Violation (tax certificate lists, municipal code enforcement liens, utility liens).',
+    'target_person should be the delinquent property owner or registered agent.',
+    'associated_property should be the cited/delinquent property address.',
+    'professional_affiliation should capture any owning LLC/trust or citing municipality, and role (e.g., "Delinquent Owner").',
+  ].join(' '),
+  'Commercial / Multifamily': [
+    'Target document context: Commercial / Multifamily (rent rolls, offering memorandums, T12s, commercial property tax records).',
+    'target_person should be the property owner, syndicator, managing partner, or commercial broker.',
+    'associated_property should be the commercial/multifamily asset address.',
+    'professional_affiliation should capture the ownership entity, management company, or brokerage and their role.',
+  ].join(' '),
 };
 
 function getEnv(name) {
@@ -26,6 +50,15 @@ function getEnv(name) {
 function asString(value) {
   if (value === null || value === undefined) return '';
   return String(value).trim();
+}
+
+function guessMimeType(fileName, explicitMime) {
+  if (explicitMime && explicitMime !== 'application/octet-stream') return explicitMime;
+  const lower = asString(fileName).toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  return 'application/pdf';
 }
 
 function buildJsonSchema(customFields = []) {
@@ -106,17 +139,27 @@ function buildJsonSchema(customFields = []) {
       meta_data: {
         type: 'object',
         additionalProperties: false,
-        required: ['source_file', 'processing_timestamp'],
+        required: ['source_file', 'processing_timestamp', 'lead_score', 'distress_signals'],
         properties: {
           source_file: { type: 'string' },
           processing_timestamp: { type: 'string' },
+          lead_score: {
+            type: 'integer',
+            description: 'Deal/lead motivation score from 1 to 100 based on distress signals and contact completeness.',
+          },
+          distress_signals: {
+            type: 'array',
+            items: { type: 'string' },
+            description:
+              'Short snake_case tags detected (e.g. out_of_state_owner, stale_90_days, probate, pre_foreclosure, tax_delinquent, code_violation, llc_owned, high_equity).',
+          },
         },
       },
     },
   };
 }
 
-function buildPrompt({ rawText, fileName, profile, customFields }) {
+function buildInstructionText({ rawText, fileName, profile, customFields, isMultimodal }) {
   const guidance =
     PROFILE_GUIDANCE[profile] ||
     `Target document context: Custom extraction profile "${profile}". Adapt extraction to capture the primary person, property, and entity/affiliation.`;
@@ -128,11 +171,11 @@ function buildPrompt({ rawText, fileName, profile, customFields }) {
           .join('\n')}`
       : '';
 
-  const truncatedText = rawText.slice(0, 40000);
-
-  return [
+  const lines = [
     'You are a precision real-estate document data extraction engine for Real Estate Management Partners (REMP).',
-    'Extract structured entities from the raw PDF text below, even if the layout is inconsistent, multi-column, or noisy.',
+    isMultimodal
+      ? 'Read the attached scanned PDF or image carefully using OCR/vision and extract structured entities.'
+      : 'Extract structured entities from the raw document text below, even if the layout is inconsistent, multi-column, or noisy.',
     guidance,
     customSection,
     'Rules:',
@@ -140,19 +183,33 @@ function buildPrompt({ rawText, fileName, profile, customFields }) {
     '- Use "" (empty string) for any field not present in the document. Never invent or guess data.',
     `- Set meta_data.source_file to "${fileName}".`,
     `- Set meta_data.processing_timestamp to "${new Date().toISOString()}".`,
+    '- Set meta_data.lead_score (1-100) based on urgency/distress signals and completeness of contact/property data.',
+    '- Set meta_data.distress_signals to concise snake_case tags (e.g. ["out_of_state_owner", "tax_delinquent"]).',
     '- Format US states as 2-letter abbreviations when clear (e.g., "FL", "TX").',
-    '',
-    '--- BEGIN RAW PDF TEXT ---',
-    truncatedText,
-    '--- END RAW PDF TEXT ---',
-  ].join('\n');
+  ];
+
+  if (!isMultimodal && rawText) {
+    lines.push('', '--- BEGIN RAW DOCUMENT TEXT ---', rawText.slice(0, 40000), '--- END RAW DOCUMENT TEXT ---');
+  }
+
+  return lines.join('\n');
 }
 
-function normalizeExtractionResult(raw, fileName, customFields = []) {
+function normalizeExtractionResult(raw, fileName, customFields = [], extractionMethod = 'text') {
   const entities = raw?.extracted_entities ?? {};
   const person = entities?.target_person ?? {};
   const property = entities?.associated_property ?? {};
   const affiliation = entities?.professional_affiliation ?? {};
+  const rawMeta = raw?.meta_data ?? {};
+
+  const parsedScore = Number(rawMeta.lead_score);
+  const leadScore = Number.isFinite(parsedScore)
+    ? Math.max(1, Math.min(100, Math.round(parsedScore)))
+    : 50;
+
+  const distressSignals = Array.isArray(rawMeta.distress_signals)
+    ? rawMeta.distress_signals.map((s) => asString(s)).filter(Boolean)
+    : [];
 
   const normalized = {
     document_type: asString(raw?.document_type) || 'Unknown Document',
@@ -176,6 +233,9 @@ function normalizeExtractionResult(raw, fileName, customFields = []) {
     meta_data: {
       source_file: fileName,
       processing_timestamp: new Date().toISOString(),
+      lead_score: leadScore,
+      distress_signals: distressSignals,
+      extraction_method: extractionMethod,
     },
   };
 
@@ -203,11 +263,18 @@ function parseJsonSafely(text) {
   return JSON.parse(cleaned);
 }
 
-async function extractWithGemini({ prompt, schema, apiKey }) {
+async function extractWithGemini({ prompt, schema, apiKey, mediaPart }) {
   const ai = new GoogleGenAI({ apiKey });
+  const input = mediaPart
+    ? [
+        { type: 'text', text: prompt },
+        mediaPart,
+      ]
+    : prompt;
+
   const interaction = await ai.interactions.create({
     model: getEnv('GEMINI_MODEL') || 'gemini-4-hydrogen',
-    input: prompt,
+    input,
     response_format: {
       type: 'text',
       mime_type: 'application/json',
@@ -236,7 +303,7 @@ async function extractWithOpenAI({ prompt, schema, apiKey }) {
       messages: [
         {
           role: 'system',
-          content: 'You extract structured real-estate data from PDF text into strict JSON.',
+          content: 'You extract structured real-estate data from document text into strict JSON.',
         },
         { role: 'user', content: prompt },
       ],
@@ -264,16 +331,27 @@ async function extractWithOpenAI({ prompt, schema, apiKey }) {
   return parseJsonSafely(content);
 }
 
-async function runLlmExtraction({ rawText, fileName, profile, customFields }) {
+async function runLlmExtraction({ rawText, fileName, profile, customFields, mediaPart, extractionMethod }) {
   const geminiKey = getEnv('GEMINI_API_KEY');
   const openaiKey = getEnv('OPENAI_API_KEY');
   const preferred = (getEnv('LLM_PROVIDER') || '').toLowerCase();
 
   const schema = buildJsonSchema(customFields);
-  const prompt = buildPrompt({ rawText, fileName, profile, customFields });
+  const prompt = buildInstructionText({
+    rawText,
+    fileName,
+    profile,
+    customFields,
+    isMultimodal: Boolean(mediaPart),
+  });
 
   let rawResult;
-  if (preferred === 'openai' && openaiKey) {
+  if (mediaPart) {
+    if (!geminiKey) {
+      throw new Error('GEMINI_API_KEY is required for scanned PDF / image Vision OCR extraction.');
+    }
+    rawResult = await extractWithGemini({ prompt, schema, apiKey: geminiKey, mediaPart });
+  } else if (preferred === 'openai' && openaiKey) {
     rawResult = await extractWithOpenAI({ prompt, schema, apiKey: openaiKey });
   } else if (preferred === 'gemini' && geminiKey) {
     rawResult = await extractWithGemini({ prompt, schema, apiKey: geminiKey });
@@ -287,7 +365,7 @@ async function runLlmExtraction({ rawText, fileName, profile, customFields }) {
     );
   }
 
-  return normalizeExtractionResult(rawResult, fileName, customFields);
+  return normalizeExtractionResult(rawResult, fileName, customFields, extractionMethod);
 }
 
 async function parseIncomingRequest(req) {
@@ -314,27 +392,42 @@ async function parseIncomingRequest(req) {
         const arrayBuf = await item.arrayBuffer();
         files.push({
           name: item.name || 'document.pdf',
+          mimeType: guessMimeType(item.name, item.type),
           buffer: Buffer.from(arrayBuf),
         });
       }
     }
-    return { files, profile, customFields };
+    return { files, rawTextInput: null, profile, customFields };
   }
 
   const body = await req.json();
   const profile = asString(body?.profile) || 'Realtor / Stale Listing';
   const customFields = Array.isArray(body?.customFields) ? body.customFields : [];
-  const rawFiles = Array.isArray(body?.files) ? body.files : [];
 
-  const files = rawFiles.map((f) => {
-    const base64 = asString(f.contentBase64).replace(/^data:application\/pdf;base64,/i, '');
+  if (body?.rawText) {
     return {
-      name: asString(f.name) || 'document.pdf',
+      files: [],
+      rawTextInput: {
+        name: asString(body?.sourceName) || 'Pasted Lead Text',
+        text: asString(body.rawText),
+      },
+      profile,
+      customFields,
+    };
+  }
+
+  const rawFiles = Array.isArray(body?.files) ? body.files : [];
+  const files = rawFiles.map((f) => {
+    const base64 = asString(f.contentBase64).replace(/^data:[^;]+;base64,/i, '');
+    const name = asString(f.name) || 'document.pdf';
+    return {
+      name,
+      mimeType: guessMimeType(name, f.mimeType),
       buffer: Buffer.from(base64, 'base64'),
     };
   });
 
-  return { files, profile, customFields };
+  return { files, rawTextInput: null, profile, customFields };
 }
 
 export default async (req) => {
@@ -346,11 +439,11 @@ export default async (req) => {
   }
 
   try {
-    const { files, profile, customFields } = await parseIncomingRequest(req);
+    const { files, rawTextInput, profile, customFields } = await parseIncomingRequest(req);
 
-    if (!files || files.length === 0) {
+    if ((!files || files.length === 0) && !rawTextInput) {
       return Response.json(
-        { error: 'No PDF files provided in request.' },
+        { error: 'No files or rawText provided in request.' },
         { status: 400 }
       );
     }
@@ -358,16 +451,56 @@ export default async (req) => {
     const results = [];
     const errors = [];
 
+    if (rawTextInput) {
+      const structured = await runLlmExtraction({
+        rawText: rawTextInput.text,
+        fileName: rawTextInput.name,
+        profile,
+        customFields,
+        extractionMethod: 'pasted_text',
+      });
+      results.push(structured);
+    }
+
     for (const file of files) {
       try {
+        const isImage = file.mimeType.startsWith('image/');
+
+        if (isImage) {
+          const structured = await runLlmExtraction({
+            rawText: '',
+            fileName: file.name,
+            profile,
+            customFields,
+            mediaPart: {
+              type: 'image',
+              data: file.buffer.toString('base64'),
+              mime_type: file.mimeType,
+            },
+            extractionMethod: 'vision_image',
+          });
+          results.push(structured);
+          continue;
+        }
+
         const parsedPdf = await pdfParse(file.buffer);
         const rawText = asString(parsedPdf?.text);
 
-        if (!rawText) {
-          errors.push({
-            source_file: file.name,
-            error: 'No extractable text found in PDF (file may be a scanned image without OCR).',
+        // Scanned PDF fallback: use Gemini Vision OCR when pdf-parse finds little/no text
+        if (rawText.length < 40) {
+          const structured = await runLlmExtraction({
+            rawText: '',
+            fileName: file.name,
+            profile,
+            customFields,
+            mediaPart: {
+              type: 'document',
+              data: file.buffer.toString('base64'),
+              mime_type: 'application/pdf',
+            },
+            extractionMethod: 'vision_ocr_pdf',
           });
+          results.push(structured);
           continue;
         }
 
@@ -376,6 +509,7 @@ export default async (req) => {
           fileName: file.name,
           profile,
           customFields,
+          extractionMethod: 'pdf_text',
         });
         results.push(structured);
       } catch (fileErr) {
@@ -396,7 +530,7 @@ export default async (req) => {
   } catch (err) {
     return Response.json(
       {
-        error: err instanceof Error ? err.message : 'Unexpected server error while parsing PDFs.',
+        error: err instanceof Error ? err.message : 'Unexpected server error while parsing documents.',
       },
       { status: 500 }
     );

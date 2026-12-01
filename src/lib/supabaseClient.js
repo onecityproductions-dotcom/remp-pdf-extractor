@@ -14,6 +14,38 @@ export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null;
 
+export function normalizeAddressKey(streetAddress) {
+  return String(streetAddress || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Fetch normalized street addresses already stored in Supabase for deduplication.
+ */
+export async function fetchExistingPropertyAddresses() {
+  if (!supabase) return new Set();
+
+  const existing = new Set();
+  const [rempRes, scrapedRes] = await Promise.all([
+    supabase.from('remp_extracted_records').select('property_street_address').limit(5000),
+    supabase.from('scraped_leads').select('street_address').limit(5000),
+  ]);
+
+  for (const row of rempRes.data || []) {
+    const key = normalizeAddressKey(row.property_street_address);
+    if (key) existing.add(key);
+  }
+  for (const row of scrapedRes.data || []) {
+    const key = normalizeAddressKey(row.street_address);
+    if (key) existing.add(key);
+  }
+
+  return existing;
+}
+
 /**
  * Push extracted records to either `remp_extracted_records` or `scraped_leads` in chunks of 100 rows.
  */
