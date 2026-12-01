@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
-import { Building2, Database, FileSpreadsheet, Sparkles, Zap } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Building2, ClipboardList, Database, FileSpreadsheet, Sparkles, Store, Zap } from 'lucide-react';
 import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
 import SkipTracerPanel from './components/SkipTracerPanel';
 import CompletedLeadsPanel from './components/CompletedLeadsPanel';
+import RempInternalPage from './components/RempInternalPage';
 import { getIndustryById } from './config/industries';
 import {
   fetchExistingPropertyAddresses,
@@ -27,7 +28,37 @@ function isLeadComplete(record) {
   return Boolean(p.email && p.phone);
 }
 
+const REMP_INTERNAL_PROFILES = new Set(['Absentee Homeowner', 'BPO & REO Sources']);
+
+function isRempInternalLead(record) {
+  return REMP_INTERNAL_PROFILES.has(record?.meta_data?.profile_id);
+}
+
 export default function App() {
+  const [activePage, setActivePage] = useState(() =>
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/remp')
+      ? 'remp'
+      : 'marketplace'
+  );
+
+  useEffect(() => {
+    const onPop = () => {
+      setActivePage(window.location.pathname.startsWith('/remp') ? 'remp' : 'marketplace');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const navigateTo = (page) => {
+    setActivePage(page);
+    if (typeof window !== 'undefined') {
+      const targetPath = page === 'remp' ? '/remp' : '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+    }
+  };
+
   const [industryId, setIndustryId] = useState('real_estate');
   const [profileMode, setProfileMode] = useState('Realtor / Stale Listing');
   const [customProfileName, setCustomProfileName] = useState('');
@@ -231,8 +262,21 @@ export default function App() {
     }
   };
 
-  const incompleteLeads = results.filter((r) => !isLeadComplete(r));
-  const completedLeads = results.filter((r) => isLeadComplete(r));
+  const rempInternalLeads = results.filter((r) => isRempInternalLead(r));
+  const marketplaceLeads = results.filter((r) => !isRempInternalLead(r));
+  const incompleteLeads = marketplaceLeads.filter((r) => !isLeadComplete(r));
+  const completedLeads = marketplaceLeads.filter((r) => isLeadComplete(r));
+
+  const handleMergeSupabaseLeads = (loaded) => {
+    let addedCount = 0;
+    setResults((prev) => {
+      const existingIds = new Set(prev.map((r) => r.meta_data?.lead_uid).filter(Boolean));
+      const netNew = loaded.filter((r) => !existingIds.has(r.meta_data?.lead_uid));
+      addedCount = netNew.length;
+      return netNew.length > 0 ? [...prev, ...netNew] : prev;
+    });
+    return addedCount;
+  };
 
   const handleCancelBatch = () => {
     abortRef.current?.abort();
@@ -274,9 +318,36 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="inline-flex rounded-xl border border-indigo-200 bg-indigo-50/70 p-0.5 font-bold">
+              <button
+                type="button"
+                onClick={() => navigateTo('marketplace')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                  activePage === 'marketplace'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-indigo-800 hover:bg-white/70'
+                }`}
+              >
+                <Store className="h-3.5 w-3.5" />
+                Lead Marketplace ({marketplaceLeads.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('remp')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                  activePage === 'remp'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-emerald-800 hover:bg-white/70'
+                }`}
+              >
+                <ClipboardList className="h-3.5 w-3.5" />
+                REMP Internal: BPO &amp; PM ({rempInternalLeads.length})
+              </button>
+            </div>
+
             <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 font-semibold text-indigo-700">
               <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-              {results.length.toLocaleString()} Leads Extracted
+              {results.length.toLocaleString()} Total Leads
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-200 bg-fuchsia-50 px-3 py-1 font-semibold text-fuchsia-700">
               <FileSpreadsheet className="h-3.5 w-3.5 text-fuchsia-600" />
@@ -297,66 +368,76 @@ export default function App() {
       </header>
 
       <main className="relative mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-        <ExtractionConfig
-          industryId={industryId}
-          onSelectIndustry={handleSelectIndustry}
-          profileMode={profileMode}
-          setProfileMode={setProfileMode}
-          customProfileName={customProfileName}
-          setCustomProfileName={setCustomProfileName}
-          customFields={customFields}
-          setCustomFields={setCustomFields}
-          absenteeOnly={absenteeOnly}
-          setAbsenteeOnly={setAbsenteeOnly}
-          dedupeEnabled={dedupeEnabled}
-          setDedupeEnabled={setDedupeEnabled}
-          disabled={isProcessing}
-        />
+        {activePage === 'remp' ? (
+          <RempInternalPage
+            rempRecords={rempInternalLeads}
+            setAllRecords={setResults}
+            onLoadSupabaseLeads={handleMergeSupabaseLeads}
+            customFields={customFields}
+          />
+        ) : (
+          <>
+            <ExtractionConfig
+              industryId={industryId}
+              onSelectIndustry={handleSelectIndustry}
+              profileMode={profileMode}
+              setProfileMode={setProfileMode}
+              customProfileName={customProfileName}
+              setCustomProfileName={setCustomProfileName}
+              customFields={customFields}
+              setCustomFields={setCustomFields}
+              absenteeOnly={absenteeOnly}
+              setAbsenteeOnly={setAbsenteeOnly}
+              dedupeEnabled={dedupeEnabled}
+              setDedupeEnabled={setDedupeEnabled}
+              disabled={isProcessing}
+            />
 
-        <BatchUploader
-          queue={queue}
-          onAddFiles={handleAddFiles}
-          onClearQueue={handleClearQueue}
-          onStartBatch={handleStartBatch}
-          onCancelBatch={handleCancelBatch}
-          onExtractPastedText={handleExtractPastedText}
-          isProcessing={isProcessing}
-          batchWarning={batchWarning}
-        />
+            <BatchUploader
+              queue={queue}
+              onAddFiles={handleAddFiles}
+              onClearQueue={handleClearQueue}
+              onStartBatch={handleStartBatch}
+              onCancelBatch={handleCancelBatch}
+              onExtractPastedText={handleExtractPastedText}
+              isProcessing={isProcessing}
+              batchWarning={batchWarning}
+            />
 
-        <ResultsTable
-          records={incompleteLeads}
-          setRecords={setResults}
-          customFields={customFields}
-          activeProfile={activeProfile}
-          onClearResults={() => setResults((prev) => prev.filter((r) => isLeadComplete(r)))}
-        />
+            <ResultsTable
+              records={incompleteLeads}
+              setRecords={setResults}
+              customFields={customFields}
+              activeProfile={activeProfile}
+              onClearResults={() =>
+                setResults((prev) =>
+                  prev.filter((r) => isRempInternalLead(r) || isLeadComplete(r))
+                )
+              }
+            />
 
-        <SkipTracerPanel
-          records={incompleteLeads}
-          completedCount={completedLeads.length}
-          setRecords={setResults}
-          activeIndustryId={industryId}
-          activeProfileId={activeProfile}
-        />
+            <SkipTracerPanel
+              records={incompleteLeads}
+              completedCount={completedLeads.length}
+              setRecords={setResults}
+              activeIndustryId={industryId}
+              activeProfileId={activeProfile}
+            />
 
-        <CompletedLeadsPanel
-          completedRecords={completedLeads}
-          onLoadSupabaseLeads={(loaded) => {
-            let addedCount = 0;
-            setResults((prev) => {
-              const existingIds = new Set(prev.map((r) => r.meta_data?.lead_uid).filter(Boolean));
-              const netNew = loaded.filter((r) => !existingIds.has(r.meta_data?.lead_uid));
-              addedCount = netNew.length;
-              return netNew.length > 0 ? [...prev, ...netNew] : prev;
-            });
-            return addedCount;
-          }}
-          activeIndustryId={industryId}
-          activeProfileMode={activeProfile}
-          customFields={customFields}
-          onClearCompleted={() => setResults((prev) => prev.filter((r) => !isLeadComplete(r)))}
-        />
+            <CompletedLeadsPanel
+              completedRecords={completedLeads}
+              onLoadSupabaseLeads={handleMergeSupabaseLeads}
+              activeIndustryId={industryId}
+              activeProfileMode={activeProfile}
+              customFields={customFields}
+              onClearCompleted={() =>
+                setResults((prev) =>
+                  prev.filter((r) => isRempInternalLead(r) || !isLeadComplete(r))
+                )
+              }
+            />
+          </>
+        )}
       </main>
     </div>
   );
