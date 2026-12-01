@@ -58,7 +58,8 @@ async function extractFromRawText(rawText, profile = 'Inbound Lead') {
   };
 
   const interaction = await ai.interactions.create({
-    model: getEnv('GEMINI_MODEL') || 'gemini-4-hydrogen',
+    model: getEnv('GEMINI_MODEL') || 'gemini-3.5-flash-lite',
+    store: false,
     input: [
       `Extract structured lead contact & address info for profile "${profile}".`,
       'Return ONLY JSON. Use "" for missing fields.',
