@@ -125,8 +125,9 @@ export default function ResultsTable({
     }
   };
 
-  const handleSkipTraceRow = async (record, originalIdx) => {
-    setEnrichingIndex(originalIdx);
+  const handleSkipTraceRow = async (record) => {
+    const uid = record.meta_data?.lead_uid;
+    setEnrichingIndex(uid);
     setSyncStatus(null);
     try {
       const person = record.extracted_entities?.target_person ?? {};
@@ -151,8 +152,8 @@ export default function ResultsTable({
 
       if (setRecords) {
         setRecords((prev) =>
-          prev.map((item, idx) => {
-            if (idx !== originalIdx) return item;
+          prev.map((item) => {
+            if (item.meta_data?.lead_uid !== uid) return item;
             return {
               ...item,
               extracted_entities: {
@@ -202,13 +203,13 @@ export default function ResultsTable({
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-600 text-xs font-bold text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500 text-xs font-bold text-white">
               3
             </span>
-            Extracted Leads &amp; Sync
+            Needs Contact Info (Incomplete Queue)
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">
-            Showing {filteredRecords.length.toLocaleString()} of {records.length.toLocaleString()} extracted records.
+            {filteredRecords.length.toLocaleString()} of {records.length.toLocaleString()} leads missing email or phone — enrich in Section 4 to graduate them to Section 5.
           </p>
         </div>
 
@@ -363,7 +364,7 @@ export default function ResultsTable({
               </tr>
             ) : (
               filteredRecords.map((record, idx) => {
-                const originalIdx = records.indexOf(record);
+                const uid = record.meta_data?.lead_uid;
                 const person = record.extracted_entities?.target_person ?? {};
                 const prop = record.extracted_entities?.associated_property ?? {};
                 const aff = record.extracted_entities?.professional_affiliation ?? {};
@@ -388,7 +389,7 @@ export default function ResultsTable({
 
                 return (
                   <tr
-                    key={`${record.meta_data?.source_file}-${idx}`}
+                    key={uid || `${record.meta_data?.source_file}-${idx}`}
                     className="transition hover:bg-indigo-50/40"
                   >
                     <td className="px-3 py-2.5">
@@ -476,17 +477,38 @@ export default function ResultsTable({
                         {needsEnrichment && (
                           <button
                             type="button"
-                            disabled={enrichingIndex === originalIdx}
-                            onClick={() => handleSkipTraceRow(record, originalIdx)}
+                            disabled={enrichingIndex === uid}
+                            onClick={() => handleSkipTraceRow(record)}
                             title="Skip-trace missing email & mobile number"
                             className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
                           >
-                            {enrichingIndex === originalIdx ? (
+                            {enrichingIndex === uid ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
                             ) : (
                               <Sparkles className="h-3 w-3 text-amber-600" />
                             )}
                             Enrich
+                          </button>
+                        )}
+                        {(person.email || person.phone) && setRecords && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRecords((prev) =>
+                                prev.map((item) =>
+                                  item.meta_data?.lead_uid === uid
+                                    ? {
+                                        ...item,
+                                        meta_data: { ...item.meta_data, force_complete: true },
+                                      }
+                                    : item
+                                )
+                              )
+                            }
+                            title="Move to Section 5 Completed Leads"
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                          >
+                            Complete →
                           </button>
                         )}
                         <button

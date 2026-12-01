@@ -4,6 +4,7 @@ import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
 import SkipTracerPanel from './components/SkipTracerPanel';
+import CompletedLeadsPanel from './components/CompletedLeadsPanel';
 import { getIndustryById } from './config/industries';
 import {
   fetchExistingPropertyAddresses,
@@ -18,6 +19,12 @@ const MAX_BATCH_FILES = 1000;
 function isSpreadsheet(fileName) {
   const lower = (fileName || '').toLowerCase();
   return lower.endsWith('.csv') || lower.endsWith('.xlsx') || lower.endsWith('.xls');
+}
+
+function isLeadComplete(record) {
+  if (record?.meta_data?.force_complete) return true;
+  const p = record?.extracted_entities?.target_person ?? {};
+  return Boolean(p.email && p.phone);
 }
 
 export default function App() {
@@ -63,7 +70,15 @@ export default function App() {
         continue;
       }
       if (addrKey) existingSet.add(addrKey);
-      accepted.push(rec);
+      accepted.push({
+        ...rec,
+        meta_data: {
+          ...rec.meta_data,
+          lead_uid: rec.meta_data?.lead_uid || crypto.randomUUID(),
+          industry_id: rec.meta_data?.industry_id || industryId,
+          profile_id: rec.meta_data?.profile_id || activeProfile,
+        },
+      });
     }
     if (accepted.length > 0) {
       setResults((prev) => [...prev, ...accepted]);
@@ -203,9 +218,21 @@ export default function App() {
       return;
     }
     if (Array.isArray(data.results) && data.results.length > 0) {
-      setResults((prev) => [...prev, ...data.results]);
+      const stamped = data.results.map((rec) => ({
+        ...rec,
+        meta_data: {
+          ...rec.meta_data,
+          lead_uid: rec.meta_data?.lead_uid || crypto.randomUUID(),
+          industry_id: industryId,
+          profile_id: activeProfile,
+        },
+      }));
+      setResults((prev) => [...prev, ...stamped]);
     }
   };
+
+  const incompleteLeads = results.filter((r) => !isLeadComplete(r));
+  const completedLeads = results.filter((r) => isLeadComplete(r));
 
   const handleCancelBatch = () => {
     abortRef.current?.abort();
@@ -298,14 +325,28 @@ export default function App() {
         />
 
         <ResultsTable
-          records={results}
+          records={incompleteLeads}
           setRecords={setResults}
           customFields={customFields}
           activeProfile={activeProfile}
-          onClearResults={() => setResults([])}
+          onClearResults={() => setResults((prev) => prev.filter((r) => isLeadComplete(r)))}
         />
 
-        <SkipTracerPanel records={results} setRecords={setResults} />
+        <SkipTracerPanel
+          records={incompleteLeads}
+          completedCount={completedLeads.length}
+          setRecords={setResults}
+          activeIndustryId={industryId}
+          activeProfileId={activeProfile}
+        />
+
+        <CompletedLeadsPanel
+          completedRecords={completedLeads}
+          activeIndustryId={industryId}
+          activeProfileMode={activeProfile}
+          customFields={customFields}
+          onClearCompleted={() => setResults((prev) => prev.filter((r) => !isLeadComplete(r)))}
+        />
       </main>
     </div>
   );

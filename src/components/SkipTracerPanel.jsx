@@ -15,7 +15,13 @@ import {
   Zap,
 } from 'lucide-react';
 
-export default function SkipTracerPanel({ records, setRecords }) {
+export default function SkipTracerPanel({
+  records,
+  completedCount = 0,
+  setRecords,
+  activeIndustryId = 'real_estate',
+  activeProfileId = 'Absentee Homeowner',
+}) {
   const [isBatchTracing, setIsBatchTracing] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ done: 0, total: 0, hits: 0 });
   const [batchMessage, setBatchMessage] = useState(null);
@@ -56,18 +62,16 @@ export default function SkipTracerPanel({ records, setRecords }) {
   }, [records]);
 
   const handleBatchSkipTrace = async () => {
-    const targets = records
-      .map((r, idx) => ({ r, idx }))
-      .filter(({ r }) => {
-        const p = r.extracted_entities?.target_person ?? {};
-        const prop = r.extracted_entities?.associated_property ?? {};
-        return (!p.email || !p.phone) && Boolean(prop.street_address);
-      });
+    const targets = records.filter((r) => {
+      const p = r.extracted_entities?.target_person ?? {};
+      const prop = r.extracted_entities?.associated_property ?? {};
+      return (!p.email || !p.phone) && Boolean(prop.street_address);
+    });
 
     if (targets.length === 0) {
       setBatchMessage({
         type: 'info',
-        text: 'No leads with a street address are missing contact info.',
+        text: 'No incomplete leads with a street address need skip-tracing.',
       });
       return;
     }
@@ -79,7 +83,8 @@ export default function SkipTracerPanel({ records, setRecords }) {
     let hits = 0;
     let done = 0;
 
-    for (const { r, idx } of targets) {
+    for (const r of targets) {
+      const uid = r.meta_data?.lead_uid;
       const p = r.extracted_entities?.target_person ?? {};
       const prop = r.extracted_entities?.associated_property ?? {};
 
@@ -100,8 +105,8 @@ export default function SkipTracerPanel({ records, setRecords }) {
         if (res.ok && (data.email || data.phone)) {
           hits += 1;
           setRecords((prev) =>
-            prev.map((item, i) => {
-              if (i !== idx) return item;
+            prev.map((item) => {
+              if (item.meta_data?.lead_uid !== uid) return item;
               return {
                 ...item,
                 extracted_entities: {
@@ -192,6 +197,9 @@ export default function SkipTracerPanel({ records, setRecords }) {
           },
         },
         meta_data: {
+          lead_uid: crypto.randomUUID(),
+          industry_id: activeIndustryId,
+          profile_id: activeProfileId,
           source_file: 'Manual Skip-Trace Lookup',
           processing_timestamp: new Date().toISOString(),
           enrichment_provider: manualResult.provider,
@@ -310,12 +318,12 @@ export default function SkipTracerPanel({ records, setRecords }) {
 
         <div className="rounded-xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50/70 to-teal-50/40 p-3.5">
           <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
-            Contact Ready
+            In Section 5 (Completed)
           </div>
           <div className="mt-1 text-2xl font-extrabold text-emerald-950">
-            {traceStats.complete.toLocaleString()}
+            {completedCount.toLocaleString()}
           </div>
-          <div className="text-xs text-emerald-700">Has both email &amp; phone</div>
+          <div className="text-xs text-emerald-700">Ready to export or push</div>
         </div>
 
         <div className="rounded-xl border border-indigo-200/70 bg-gradient-to-br from-indigo-50/70 to-sky-50/40 p-3.5">
