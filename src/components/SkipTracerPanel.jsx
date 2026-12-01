@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Copy,
   Loader2,
   Mail,
   Phone,
+  Radio,
   Search,
   ShieldCheck,
   Sparkles,
@@ -26,6 +29,17 @@ export default function SkipTracerPanel({ records, setRecords }) {
   const [isManualTracing, setIsManualTracing] = useState(false);
   const [manualResult, setManualResult] = useState(null);
   const [manualError, setManualError] = useState('');
+
+  // Auto Lead Feeder state
+  const [feedUrl, setFeedUrl] = useState('');
+  const [isFeeding, setIsFeeding] = useState(false);
+  const [feedStatus, setFeedStatus] = useState(null);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+
+  const ingestWebhookUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/.netlify/functions/ingest-lead`
+      : 'https://remp-pdf-extractor.netlify.app/.netlify/functions/ingest-lead';
 
   const traceStats = useMemo(() => {
     let missing = 0;
@@ -185,6 +199,41 @@ export default function SkipTracerPanel({ records, setRecords }) {
       },
     ]);
     setManualResult(null);
+  };
+
+  const handleCopyWebhook = async () => {
+    await navigator.clipboard.writeText(ingestWebhookUrl);
+    setCopiedWebhook(true);
+    setTimeout(() => setCopiedWebhook(false), 1800);
+  };
+
+  const handleRunFeedNow = async (e) => {
+    e.preventDefault();
+    if (!feedUrl.trim() || isFeeding) return;
+    setIsFeeding(true);
+    setFeedStatus(null);
+    try {
+      const res = await fetch('/.netlify/functions/ingest-lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ feedUrl: feedUrl.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || `Feed ingest failed (${res.status})`);
+      }
+      setFeedStatus({
+        type: 'success',
+        message: `Fed ${data.inserted} new lead(s) into scraped_leads (skipped ${data.skippedDuplicates} duplicates). Auto skip-trace triggered!`,
+      });
+    } catch (err) {
+      setFeedStatus({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Feed ingest failed.',
+      });
+    } finally {
+      setIsFeeding(false);
+    }
   };
 
   const pct =
@@ -383,6 +432,86 @@ export default function SkipTracerPanel({ records, setRecords }) {
               <UserCheck className="h-3.5 w-3.5" />
               Add to Leads Table
             </button>
+          </div>
+        )}
+      </div>
+
+      {/* Auto Lead Feeder & Inbound Webhook */}
+      <div className="mt-4 rounded-xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/50 to-fuchsia-50/40 p-4">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Radio className="h-4 w-4 text-indigo-600" />
+            <h3 className="text-xs font-bold uppercase tracking-wide text-indigo-950">
+              Auto Lead Feeder (Background Cron + Inbound Webhook)
+            </h3>
+          </div>
+          <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-800">
+            Daily Cron: 8:00 AM EST
+          </span>
+        </div>
+
+        <p className="mb-3 text-xs text-slate-600">
+          Send leads from Zapier, Make, n8n, or Gmail to your inbound webhook below—or add public JSON/Socrata/ArcGIS open-data URLs to{' '}
+          <code className="rounded bg-white px-1 py-0.5 font-mono text-[11px] text-indigo-700">
+            AUTO_FEED_URLS
+          </code>{' '}
+          in Netlify to feed &amp; auto-skip-trace silently every morning.
+        </p>
+
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <code className="flex-1 truncate rounded-lg border border-indigo-200 bg-white px-3 py-2 font-mono text-xs text-slate-700">
+            {ingestWebhookUrl}
+          </code>
+          <button
+            type="button"
+            onClick={handleCopyWebhook}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+          >
+            {copiedWebhook ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                Copied!
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                Copy Webhook URL
+              </>
+            )}
+          </button>
+        </div>
+
+        <form onSubmit={handleRunFeedNow} className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="url"
+            value={feedUrl}
+            onChange={(e) => setFeedUrl(e.target.value)}
+            placeholder="Test an Open-Data JSON / ArcGIS / Socrata Feed URL now..."
+            className="flex-1 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!feedUrl.trim() || isFeeding}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+          >
+            {isFeeding ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Zap className="h-3.5 w-3.5" />
+            )}
+            Run Feed Now
+          </button>
+        </form>
+
+        {feedStatus && (
+          <div
+            className={`mt-2.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
+              feedStatus.type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-rose-200 bg-rose-50 text-rose-800'
+            }`}
+          >
+            {feedStatus.message}
           </div>
         )}
       </div>
