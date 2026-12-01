@@ -19,6 +19,39 @@ const PAGE_SIZE = 10;
 
 const ACCEPTED_EXTENSIONS = ['.pdf', '.csv', '.xlsx', '.xls', '.png', '.jpg', '.jpeg', '.webp'];
 
+const DEMO_SCENARIOS = [
+  {
+    label: '💰 Sample Mortgage / Refi',
+    sourceName: 'Sample Mortgage Statement (Tampa, FL)',
+    text: `MORTGAGE SERVICING STATEMENT — STATEMENT DATE: 11/15/2026
+Lender / Servicer: Flagstar Home Lending LLC
+Borrower: Marcus J. Vance
+Property Address: 4118 W Bay Vista Ave, Tampa, FL 33611
+Original Loan Date: 08/14/2023 | Current Unpaid Principal Balance: $482,500
+Current Interest Rate: 7.375% Fixed (30-Yr) | Estimated Market Value: $665,000
+Escrow Balance: $4,120 | Monthly P&I Payment: $3,332.40`,
+  },
+  {
+    label: '🏠 Sample Stale Listing',
+    sourceName: 'Sample Expired MLS Sheet (Tampa, FL)',
+    text: `MLS EXPIRED / WITHDRAWN LISTING REPORT
+Listing Agent: Elena Rostova | Email: erostova@tampabayrealty.example.com | Phone: (813) 555-0194
+Brokerage: Tampa Bay Premier Realty Group | Role: Listing Agent
+Subject Property: 1904 E Osborne Ave, Tampa, FL 33610
+List Price: $389,000 | Days on Market (DOM): 118 | Status: Expired`,
+  },
+  {
+    label: '📱 Sample B2B Wireless / Fiber',
+    sourceName: 'Sample Commercial Telecom Bill',
+    text: `COMMERCIAL WIRELESS & FIBER INVOICE
+Account Holder: Suncoast Mechanical & HVAC LLC
+Contact / Operations Mgr: David Morales
+Service Address: 5210 W Hillsborough Ave, Tampa, FL 33634
+Current Carrier: Verizon Business | Wireless Lines: 14 | Business Fiber: 500 Mbps
+Monthly Recurring Charge (MRC): $1,420.00 | Contract End Date: 01/31/2027`,
+  },
+];
+
 function isSupportedFile(file) {
   const lower = (file.name || '').toLowerCase();
   return ACCEPTED_EXTENSIONS.some((ext) => lower.endsWith(ext));
@@ -198,7 +231,7 @@ export default function BatchUploader({
         >
           <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <label className="text-xs font-bold uppercase tracking-wide text-fuchsia-900">
-              Paste MLS Alert, Wholesaler Email, or Public Notice
+              Paste MLS Alert, Mortgage Statement, Telecom Bill, or Public Notice
             </label>
             <input
               type="text"
@@ -207,6 +240,22 @@ export default function BatchUploader({
               placeholder="Source label"
               className="rounded-lg border border-fuchsia-200 bg-white px-2.5 py-1 text-xs text-slate-800 focus:border-fuchsia-500 focus:outline-none"
             />
+          </div>
+          <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-fuchsia-800">Try a live demo:</span>
+            {DEMO_SCENARIOS.map((demo) => (
+              <button
+                key={demo.label}
+                type="button"
+                onClick={() => {
+                  setPastedSourceName(demo.sourceName);
+                  setPastedText(demo.text);
+                }}
+                className="rounded-full border border-fuchsia-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-fuchsia-800 hover:bg-fuchsia-100"
+              >
+                {demo.label}
+              </button>
+            ))}
           </div>
           <textarea
             rows={5}
