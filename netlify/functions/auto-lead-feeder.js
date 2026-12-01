@@ -46,17 +46,20 @@ function mapFeedRecord(row, sourceUrl) {
   };
 }
 
+const DEFAULT_TAMPA_POC_FEEDS = [
+  "https://data.transportation.gov/resource/az4n-8mr2.json?phy_city=TAMPA&$where=status_code='A'&$limit=10",
+  'https://maps.hillsboroughcounty.org/arcgis/rest/services/PermitsPlus/ResidentialCommericalIssuedPermitsCertOccMapService/FeatureServer/0/query?where=1%3D1&outFields=*&orderByFields=Issued+DESC&resultRecordCount=10&f=json',
+  "https://maps.hillsboroughcounty.org/arcgis/rest/services/PAO/HC_Properties/FeatureServer/0/query?where=MUNICIPALITY%3D'T'&outFields=*&resultRecordCount=10&f=json",
+];
+
 export default async () => {
   const rawUrls = asString(getEnv('AUTO_FEED_URLS'));
-  if (!rawUrls) {
-    console.log('AUTO_FEED_URLS is not configured; skipping scheduled auto-lead-feeder run.');
-    return;
-  }
-
   const urls = rawUrls
-    .split(',')
-    .map((u) => u.trim())
-    .filter(Boolean);
+    ? rawUrls
+        .split(',')
+        .map((u) => u.trim())
+        .filter(Boolean)
+    : DEFAULT_TAMPA_POC_FEEDS;
 
   for (const feedUrl of urls) {
     try {
