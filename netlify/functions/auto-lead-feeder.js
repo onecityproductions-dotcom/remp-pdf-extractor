@@ -21,15 +21,27 @@ function mapFeedRecord(row, sourceUrl) {
     return '';
   };
 
+  let city = getAny(['city', 'sitecity', 'phycity', 'msag', 'postalcomm', 'city1']);
+  let zip = getAny(['zip', 'zipcode', 'sitezip', 'phyzip']);
+
+  if (city && !zip) {
+    const zipMatch = city.match(/\b(\d{5})\b/);
+    if (zipMatch) {
+      zip = zipMatch[1];
+      city = city.replace(zipMatch[1], '').trim();
+      if (city.toUpperCase() === 'TPA') city = 'Tampa';
+    }
+  }
+
   return {
-    full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname']),
+    full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname', 'dbaname']),
     email: getAny(['email', 'emailaddress']) || null,
     phone: getAny(['phone', 'phonenumber', 'telephone', 'mobile']) || null,
-    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet']),
-    city: getAny(['city', 'sitecity', 'phycity']),
+    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'fulladdr']),
+    city,
     state: getAny(['state', 'sitestate', 'phystate']) || 'FL',
-    zip_code: getAny(['zip', 'zipcode', 'sitezip', 'phyzip']),
-    entity_name: getAny(['entityname', 'company', 'llc', 'dbaname']),
+    zip_code: zip,
+    entity_name: getAny(['entityname', 'company', 'llc', 'dbaname', 'legalname', 'occclassdesc']),
     source_file: sourceUrl,
   };
 }
@@ -61,9 +73,9 @@ export default async () => {
           ? data.features.map((f) => f.attributes || f.properties || f)
           : [];
 
-      // Cap at 100 rows per run to stay within 30s scheduled limit and protect skip-trace credits
+      // Cap at 20 rows per feed per run for proof-of-concept & credit safety
       const leads = rows
-        .slice(0, 100)
+        .slice(0, 20)
         .map((r) => mapFeedRecord(r, feedUrl))
         .filter((l) => l.street_address);
 

@@ -89,15 +89,28 @@ function mapOpenDataRow(row, sourceUrl) {
     return '';
   };
 
+  let city = getAny(['city', 'sitecity', 'phycity', 'msag', 'postalcomm', 'city1']);
+  let zip = getAny(['zip', 'zipcode', 'sitezip', 'phyzip']);
+
+  // PermitsPlus often packs "TPA 33610" into CITY_1
+  if (city && !zip) {
+    const zipMatch = city.match(/\b(\d{5})\b/);
+    if (zipMatch) {
+      zip = zipMatch[1];
+      city = city.replace(zipMatch[1], '').trim();
+      if (city.toUpperCase() === 'TPA') city = 'Tampa';
+    }
+  }
+
   return {
-    full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname']),
+    full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname', 'dbaname']),
     email: getAny(['email', 'emailaddress']) || null,
     phone: getAny(['phone', 'phonenumber', 'telephone', 'mobile']) || null,
-    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet']),
-    city: getAny(['city', 'sitecity', 'phycity']),
+    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'fulladdr']),
+    city,
     state: getAny(['state', 'sitestate', 'phystate']) || 'FL',
-    zip_code: getAny(['zip', 'zipcode', 'sitezip', 'phyzip']),
-    entity_name: getAny(['entityname', 'company', 'llc', 'dbaname']),
+    zip_code: zip,
+    entity_name: getAny(['entityname', 'company', 'llc', 'dbaname', 'legalname', 'occclassdesc']),
     source_file: sourceUrl,
   };
 }
