@@ -356,7 +356,7 @@ export default function RempInternalPage({
                 <th className="px-3 py-3">Owner / Decision Maker</th>
                 <th className="px-3 py-3">Contact</th>
                 <th className="px-3 py-3">Subject Property</th>
-                <th className="px-3 py-3">Lender / Entity</th>
+                <th className="px-3 py-3">Asset Co / Servicer / Foreclosure Firm</th>
                 <th className="px-3 py-3">Source</th>
                 <th className="px-3 py-3 text-right">REMP Tools</th>
               </tr>
@@ -418,7 +418,12 @@ export default function RempInternalPage({
                         </div>
                       </td>
                       <td className="px-3 py-2.5 text-slate-700">
-                        {aff.brokerage_or_entity || <span className="text-slate-300">—</span>}
+                        <div className="flex flex-col">
+                          <span className="font-semibold">
+                            {aff.brokerage_or_entity || <span className="text-slate-300">—</span>}
+                          </span>
+                          {aff.role && <span className="text-[11px] text-slate-500">{aff.role}</span>}
+                        </div>
                       </td>
                       <td className="max-w-[160px] truncate px-3 py-2.5 text-slate-500" title={record.meta_data?.source_file}>
                         {record.meta_data?.source_file}

@@ -34,6 +34,43 @@ function isRempInternalLead(record) {
   return REMP_INTERNAL_PROFILES.has(record?.meta_data?.profile_id);
 }
 
+const BPO_SOURCE_PROFILES = new Set(['Pre-Foreclosure / Lis Pendens', 'Probate & Estate Filings']);
+
+function deriveBpoLeadsFromFilings(marketplaceRecords) {
+  const derived = [];
+  for (const rec of marketplaceRecords) {
+    const pId = rec?.meta_data?.profile_id || '';
+    const aff = rec?.extracted_entities?.professional_affiliation ?? {};
+    const custom = rec?.extracted_entities?.custom_fields ?? {};
+    const servicer = custom.servicer_lender || aff.brokerage_or_entity || '';
+    const firm = custom.foreclosure_firm || '';
+
+    const hasBpoEntity = Boolean(servicer || firm);
+    if (!BPO_SOURCE_PROFILES.has(pId) && !hasBpoEntity) continue;
+    if (!hasBpoEntity) continue;
+
+    derived.push({
+      ...rec,
+      document_type: `BPO Lead (${rec.document_type || pId})`,
+      extracted_entities: {
+        ...rec.extracted_entities,
+        professional_affiliation: {
+          brokerage_or_entity: [servicer, firm].filter(Boolean).join(' / '),
+          role: firm ? 'Foreclosure Firm / Servicer' : aff.role || 'Asset Co / Servicer',
+        },
+      },
+      meta_data: {
+        ...rec.meta_data,
+        lead_uid: `${rec.meta_data?.lead_uid || crypto.randomUUID()}-bpo`,
+        industry_id: 'real_estate',
+        profile_id: 'BPO & REO Sources',
+        derived_from_filing: true,
+      },
+    });
+  }
+  return derived;
+}
+
 export default function App() {
   const [activePage, setActivePage] = useState(() =>
     typeof window !== 'undefined' && window.location.pathname.startsWith('/remp')
@@ -262,8 +299,11 @@ export default function App() {
     }
   };
 
-  const rempInternalLeads = results.filter((r) => isRempInternalLead(r));
   const marketplaceLeads = results.filter((r) => !isRempInternalLead(r));
+  const rempInternalLeads = [
+    ...results.filter((r) => isRempInternalLead(r)),
+    ...deriveBpoLeadsFromFilings(marketplaceLeads),
+  ];
   const incompleteLeads = marketplaceLeads.filter((r) => !isLeadComplete(r));
   const completedLeads = marketplaceLeads.filter((r) => isLeadComplete(r));
 
