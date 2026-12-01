@@ -115,9 +115,9 @@ const DEFAULT_TAMPA_POC_FEEDS = [
     url: "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=SALE_YEAR%3E%3D2023+AND+SALE_AMT%3E150000+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=100&f=json",
   },
   {
-    label: 'Pasco Out-of-State Absentee (Cell & Internet / Real Estate)',
-    industry_id: 'telecom',
-    profile_id: 'New Mover Fiber Leads',
+    label: 'Pasco Out-of-State Homeowners (REMP Property Management)',
+    industry_id: 'real_estate',
+    profile_id: 'Absentee Homeowner',
     url: "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=HAS_HX%3D'No'+AND+NAD_STATE%3C%3E'FL'+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=100&f=json",
   },
   {
