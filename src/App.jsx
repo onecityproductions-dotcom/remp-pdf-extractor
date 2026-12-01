@@ -3,6 +3,7 @@ import { Building2, Database, FileSpreadsheet, Sparkles, Zap } from 'lucide-reac
 import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
+import SkipTracerPanel from './components/SkipTracerPanel';
 import { isSupabaseConfigured } from './lib/supabaseClient';
 import { processPdfBatch } from './utils/batchProcessor';
 
@@ -182,6 +183,8 @@ export default function App() {
           activeProfile={activeProfile}
           onClearResults={() => setResults([])}
         />
+
+        <SkipTracerPanel records={results} setRecords={setResults} />
       </main>
     </div>
   );
