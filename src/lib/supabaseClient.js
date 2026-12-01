@@ -47,25 +47,33 @@ export async function fetchExistingPropertyAddresses() {
 }
 
 /**
- * Fetch leads from Supabase `scraped_leads` and map them into strict REMP records
- * preserving `industry_id` and `profile_id` for Section 3/4/5 routing.
+ * Fetch leads from Supabase `scraped_leads` (paginated in 1,000-row pages)
+ * and map them into strict REMP records preserving `industry_id` and `profile_id`.
  */
-export async function fetchLeadsFromSupabase(limit = 500) {
+export async function fetchLeadsFromSupabase(limit = 2000) {
   if (!supabase) {
     throw new Error('Supabase is not configured.');
   }
 
-  const { data, error } = await supabase
-    .from('scraped_leads')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(limit);
+  const allRows = [];
+  const pageSize = 1000;
+  for (let offset = 0; offset < limit; offset += pageSize) {
+    const end = Math.min(offset + pageSize - 1, limit - 1);
+    const { data, error } = await supabase
+      .from('scraped_leads')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .range(offset, end);
 
-  if (error) {
-    throw new Error(`Failed to load leads from Supabase: ${error.message}`);
+    if (error) {
+      throw new Error(`Failed to load leads from Supabase: ${error.message}`);
+    }
+    if (!data || data.length === 0) break;
+    allRows.push(...data);
+    if (data.length < pageSize) break;
   }
 
-  return (data || []).map((row) => {
+  return allRows.map((row) => {
     const rawMeta = row.raw_payload?.meta_data ?? {};
     return {
       document_type: row.raw_payload?.document_type || 'Auto-Fed Lead',

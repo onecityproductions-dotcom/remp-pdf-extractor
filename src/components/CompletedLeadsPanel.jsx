@@ -135,7 +135,7 @@ export default function CompletedLeadsPanel({
     setIsLoadingSupabase(true);
     setSyncStatus(null);
     try {
-      const loaded = await fetchLeadsFromSupabase(500);
+      const loaded = await fetchLeadsFromSupabase(2000);
       if (onLoadSupabaseLeads) {
         const added = onLoadSupabaseLeads(loaded);
         setSyncStatus({

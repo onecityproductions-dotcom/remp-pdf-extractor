@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { isSupabaseConfigured, pushRecordsToSupabase } from '../lib/supabaseClient';
 import { exportRecordsToCsv } from '../utils/csvExport';
+import { INDUSTRIES } from '../config/industries';
 
 export default function ResultsTable({
   records,
@@ -23,6 +24,7 @@ export default function ResultsTable({
   onClearResults,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [industryFilter, setIndustryFilter] = useState('all');
   const [docTypeFilter, setDocTypeFilter] = useState('all');
   const [stateFilter, setStateFilter] = useState('all');
   const [targetTable, setTargetTable] = useState('remp_extracted_records');
@@ -58,9 +60,22 @@ export default function ResultsTable({
     return Array.from(set).sort();
   }, [records]);
 
+  const industryCounts = useMemo(() => {
+    const counts = { all: records.length };
+    for (const r of records) {
+      const indId = r.meta_data?.industry_id || 'real_estate';
+      counts[indId] = (counts[indId] || 0) + 1;
+    }
+    return counts;
+  }, [records]);
+
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return records.filter((record) => {
+      const indId = record.meta_data?.industry_id || 'real_estate';
+      if (industryFilter !== 'all' && indId !== industryFilter) {
+        return false;
+      }
       if (docTypeFilter !== 'all' && record.document_type !== docTypeFilter) {
         return false;
       }
@@ -93,7 +108,7 @@ export default function ResultsTable({
 
       return haystack.includes(q);
     });
-  }, [records, searchQuery, docTypeFilter, stateFilter]);
+  }, [records, searchQuery, industryFilter, docTypeFilter, stateFilter]);
 
   const handlePushToSupabase = async () => {
     setIsSyncing(true);
@@ -287,6 +302,50 @@ export default function ResultsTable({
           >
             <X className="h-3.5 w-3.5" />
           </button>
+        </div>
+      )}
+
+      {/* Industry Filter Tabs */}
+      {records.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-1.5 border-b border-slate-100 pb-3">
+          <button
+            type="button"
+            onClick={() => setIndustryFilter('all')}
+            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+              industryFilter === 'all'
+                ? 'bg-slate-900 text-white shadow-2xs'
+                : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            All ({industryCounts.all || 0})
+          </button>
+          {INDUSTRIES.map((ind) => {
+            const count = industryCounts[ind.id] || 0;
+            if (count === 0) return null;
+            const active = industryFilter === ind.id;
+            return (
+              <button
+                key={ind.id}
+                type="button"
+                onClick={() => setIndustryFilter(ind.id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  active
+                    ? 'bg-amber-500 text-white shadow-2xs'
+                    : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-amber-50'
+                }`}
+              >
+                <span>{ind.emoji}</span>
+                <span>{ind.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                    active ? 'bg-white/25 text-white' : 'bg-slate-200/80 text-slate-700'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
