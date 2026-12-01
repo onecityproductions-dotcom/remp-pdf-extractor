@@ -96,6 +96,7 @@ export async function fetchLeadsFromSupabase(limit = 2000) {
       },
       meta_data: {
         lead_uid: row.id || crypto.randomUUID(),
+        from_supabase: Boolean(row.id),
         industry_id: rawMeta.industry_id || 'real_estate',
         profile_id: rawMeta.profile_id || 'Absentee Homeowner',
         source_file: row.source_file || 'Supabase Auto-Feeder',

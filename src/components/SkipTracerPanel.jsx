@@ -93,6 +93,7 @@ export default function SkipTracerPanel({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            id: r.meta_data?.from_supabase ? uid : undefined,
             full_name: p.full_name || '',
             street_address: prop.street_address || '',
             city: prop.city || '',

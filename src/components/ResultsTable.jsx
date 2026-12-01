@@ -152,6 +152,7 @@ export default function ResultsTable({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          id: record.meta_data?.from_supabase ? uid : undefined,
           full_name: person.full_name || '',
           street_address: prop.street_address || '',
           city: prop.city || '',

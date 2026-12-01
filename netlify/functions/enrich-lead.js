@@ -111,6 +111,7 @@ async function traceWithTracerfy({ fullName, streetAddress, city, state, zipCode
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      'User-Agent': 'REMP-Lead-Command-Center/1.0',
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
@@ -183,6 +184,7 @@ async function traceWithBatchData({ fullName, streetAddress, city, state, zipCod
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      'User-Agent': 'REMP-Lead-Command-Center/1.0',
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
