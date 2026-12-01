@@ -13,6 +13,30 @@ function asString(value) {
 }
 
 function mapFeedRecord(row, feed) {
+  // Handle NPPES NPI Registry shape ({ number, basic, addresses })
+  if (row?.basic && Array.isArray(row?.addresses)) {
+    const basic = row.basic;
+    const locAddr = row.addresses.find((a) => a.address_purpose === 'LOCATION') || row.addresses[0] || {};
+    const first = asString(basic.authorized_official_first_name || basic.first_name);
+    const last = asString(basic.authorized_official_last_name || basic.last_name);
+    const fullName = [first, last].filter(Boolean).join(' ');
+    return {
+      full_name: fullName || asString(basic.organization_name),
+      email: null,
+      phone: asString(basic.authorized_official_telephone_number || locAddr.telephone_number) || null,
+      street_address: asString(locAddr.address_1),
+      city: asString(locAddr.city) || 'Tampa',
+      state: asString(locAddr.state) || 'FL',
+      zip_code: asString(locAddr.postal_code).slice(0, 5),
+      entity_name: asString(basic.organization_name),
+      source_file: feed.label || feed.url,
+      meta_data: {
+        industry_id: feed.industry_id,
+        profile_id: feed.profile_id,
+      },
+    };
+  }
+
   const getAny = (keys) => {
     for (const k of Object.keys(row || {})) {
       const norm = k.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -96,6 +120,12 @@ const DEFAULT_TAMPA_POC_FEEDS = [
     profile_id: 'New Mover Fiber Leads',
     url: "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=HAS_HX%3D'No'+AND+NAD_STATE%3C%3E'FL'+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=100&f=json",
   },
+  {
+    label: 'Tampa Medical & Dental Practices (NPI Registry — Medical / Merchant / Marketing)',
+    industry_id: 'medical',
+    profile_id: 'Medical & Dental Practices',
+    url: 'https://npiregistry.cms.hhs.gov/api/?version=2.1&city=TAMPA&state=FL&enumeration_type=NPI-2&limit=100',
+  },
 ];
 
 export default async () => {
@@ -124,9 +154,11 @@ export default async () => {
         const data = await res.json();
         const rows = Array.isArray(data)
           ? data
-          : Array.isArray(data?.features)
-            ? data.features.map((f) => f.attributes || f.properties || f)
-            : [];
+          : Array.isArray(data?.results)
+            ? data.results
+            : Array.isArray(data?.features)
+              ? data.features.map((f) => f.attributes || f.properties || f)
+              : [];
 
         return rows
           .slice(0, 100)

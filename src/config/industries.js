@@ -305,6 +305,146 @@ export const INDUSTRIES = [
       { name: 'issue_date', description: 'Permit issue or inspection date' },
     ],
   },
+  {
+    id: 'merchant',
+    label: 'Merchant & POS',
+    emoji: '💳',
+    tagline: 'Credit Card Processing, POS Systems, Payroll & Restaurant/Retail Leads',
+    absenteeFilterLabel: 'Multi-Location / New Business Filter (CSV/Excel)',
+    profiles: [
+      {
+        id: 'Restaurant & Retail POS',
+        label: 'Restaurants & Retail',
+        badge: 'High Volume',
+        description: 'Owner/GM, business address, current processor, and monthly card volume.',
+        guidance:
+          'Extract the business owner or GM as target_person, storefront address as associated_property, and business name/POS type as professional_affiliation.',
+      },
+      {
+        id: 'New Business / Payroll Setup',
+        label: 'New LLC / Payroll',
+        badge: 'Sunbiz / DBPR',
+        description: 'New LLCs, salons, clinics, and contractors needing merchant & payroll accounts.',
+        guidance:
+          'Extract the owner/registered agent as target_person, business address as associated_property, and company name as professional_affiliation.',
+      },
+      {
+        id: 'Merchant Statement Audit',
+        label: 'Processing Statement Audit',
+        badge: 'Rate Savings',
+        description: 'Extract effective rate, monthly volume, and processor fees from merchant statements.',
+        guidance:
+          'Extract the merchant owner/contact as target_person, business address as associated_property, and current processor + business name as professional_affiliation.',
+      },
+    ],
+    quickFields: [
+      { name: 'monthly_card_volume', description: 'Monthly credit/debit processing volume in USD' },
+      { name: 'current_processor', description: 'Current merchant processor or POS (Toast, Clover, Square)' },
+      { name: 'effective_rate', description: 'Effective processing fee percentage' },
+      { name: 'employee_count', description: 'Number of employees for payroll' },
+    ],
+  },
+  {
+    id: 'legal',
+    label: 'Legal',
+    emoji: '⚖️',
+    tagline: 'Probate, Foreclosure Defense, Tax Liens, Zoning & Business Law',
+    absenteeFilterLabel: 'Out-of-State / Litigation Trigger Filter (CSV/Excel)',
+    profiles: [
+      {
+        id: 'Foreclosure & Lien Defense',
+        label: 'Foreclosure / Liens',
+        badge: 'Lis Pendens',
+        description: 'Defendant/homeowner, plaintiff lender, case number, and filing date.',
+        guidance:
+          'Extract the defendant/property owner as target_person, subject property as associated_property, and plaintiff/court info as professional_affiliation.',
+      },
+      {
+        id: 'Probate & Estate Administration',
+        label: 'Probate & Estates',
+        badge: 'Court Filings',
+        description: 'Heir/petitioner, decedent estate property, and probate case details.',
+        guidance:
+          'Extract the petitioner/heir/executor as target_person, estate property as associated_property, and estate/attorney role as professional_affiliation.',
+      },
+      {
+        id: 'Business & Tax Resolution',
+        label: 'Business & Tax Law',
+        badge: 'IRS / Commercial',
+        description: 'Business owner, tax/UCC lien amount, and entity details.',
+        guidance:
+          'Extract the business owner/taxpayer as target_person, business address as associated_property, and entity/lien agency as professional_affiliation.',
+      },
+    ],
+    quickFields: [
+      { name: 'case_number', description: 'Court docket or filing case number' },
+      { name: 'filing_date', description: 'Date the lawsuit, lien, or probate was filed' },
+      { name: 'claim_amount', description: 'Lien, judgment, or claim amount in USD' },
+      { name: 'opposing_party', description: 'Plaintiff, lender, or taxing authority' },
+    ],
+  },
+  {
+    id: 'marketing',
+    label: 'B2B Marketing',
+    emoji: '📣',
+    tagline: 'Web Design, SEO, Google Ads & Agency Retainers for Local Businesses',
+    absenteeFilterLabel: 'No-Website / New Business Filter (CSV/Excel)',
+    profiles: [
+      {
+        id: 'New LLC & Local SMBs',
+        label: 'New SMBs & Contractors',
+        badge: 'Web & SEO',
+        description: 'Local business owner, trade/category, address, and marketing contact info.',
+        guidance:
+          'Extract the business owner as target_person, business location as associated_property, and company name + trade as professional_affiliation.',
+      },
+      {
+        id: 'Licensed Pros & Agencies',
+        label: 'Realtors / Med-Spas / Pros',
+        badge: 'Lead-Gen Retainers',
+        description: 'Licensed professionals from DBPR/directory rosters needing ads & funnels.',
+        guidance:
+          'Extract the licensed professional as target_person, office address as associated_property, and brokerage/practice/license type as professional_affiliation.',
+      },
+    ],
+    quickFields: [
+      { name: 'website_url', description: 'Current business website if listed' },
+      { name: 'industry_niche', description: 'Business category or trade' },
+      { name: 'years_in_business', description: 'Registration or founding year' },
+      { name: 'ad_spend_estimate', description: 'Estimated monthly marketing budget' },
+    ],
+  },
+  {
+    id: 'medical',
+    label: 'Medical & Care',
+    emoji: '🏥',
+    tagline: 'Doctors, Dentists, Med-Spas, Clinics & Senior Care Facilities',
+    absenteeFilterLabel: 'Multi-Site / Clinic Filter (CSV/Excel)',
+    profiles: [
+      {
+        id: 'Medical & Dental Practices',
+        label: 'Doctors, Dentists & Clinics',
+        badge: 'NPI Registry',
+        description: 'Practice owner/authorized official, clinic address, NPI, and specialty.',
+        guidance:
+          'Extract the authorized official or practice owner as target_person, clinic location as associated_property, and practice/organization name as professional_affiliation.',
+      },
+      {
+        id: 'Senior Care & Assisted Living',
+        label: 'Senior Care & ALFs',
+        badge: 'AHCA / Healthcare',
+        description: 'Facility administrator/owner, licensed capacity, and facility address.',
+        guidance:
+          'Extract the administrator or owner as target_person, facility address as associated_property, and facility name + license type as professional_affiliation.',
+      },
+    ],
+    quickFields: [
+      { name: 'npi_number', description: '10-digit National Provider Identifier (NPI)' },
+      { name: 'specialty', description: 'Medical/dental specialty or taxonomy' },
+      { name: 'bed_capacity', description: 'Licensed bed or patient capacity' },
+      { name: 'license_number', description: 'State AHCA or medical license number' },
+    ],
+  },
 ];
 
 export function getIndustryById(id) {
