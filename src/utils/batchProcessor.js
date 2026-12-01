@@ -39,6 +39,7 @@ function buildChunks(queueItems) {
 export async function processPdfBatch({
   items,
   profile,
+  profileGuidance,
   customFields,
   signal,
   onItemStatus,
@@ -60,6 +61,9 @@ export async function processPdfBatch({
 
       const formData = new FormData();
       formData.append('profile', profile);
+      if (profileGuidance) {
+        formData.append('profileGuidance', profileGuidance);
+      }
       formData.append('customFields', JSON.stringify(customFields || []));
       for (const item of chunk) {
         formData.append('files', item.file, item.file.name);

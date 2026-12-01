@@ -4,6 +4,7 @@ import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
 import SkipTracerPanel from './components/SkipTracerPanel';
+import { getIndustryById } from './config/industries';
 import {
   fetchExistingPropertyAddresses,
   isSupabaseConfigured,
@@ -20,6 +21,7 @@ function isSpreadsheet(fileName) {
 }
 
 export default function App() {
+  const [industryId, setIndustryId] = useState('real_estate');
   const [profileMode, setProfileMode] = useState('Realtor / Stale Listing');
   const [customProfileName, setCustomProfileName] = useState('');
   const [customFields, setCustomFields] = useState([]);
@@ -33,10 +35,21 @@ export default function App() {
 
   const abortRef = useRef(null);
 
+  const activeIndustry = getIndustryById(industryId);
+  const matchedProfileObj = activeIndustry.profiles.find((p) => p.id === profileMode);
+
   const activeProfile =
     profileMode === 'Custom'
       ? customProfileName.trim() || 'Custom Extraction'
       : profileMode;
+
+  const activeGuidance = matchedProfileObj?.guidance || '';
+
+  const handleSelectIndustry = (nextIndustryId) => {
+    const nextInd = getIndustryById(nextIndustryId);
+    setIndustryId(nextIndustryId);
+    setProfileMode(nextInd.profiles[0]?.id || 'Custom');
+  };
 
   const appendDeduplicatedResults = (incoming, existingSet) => {
     let skipped = 0;
@@ -141,6 +154,7 @@ export default function App() {
       await processPdfBatch({
         items: documentItems,
         profile: activeProfile,
+        profileGuidance: activeGuidance,
         customFields: customFields.map(({ name, description }) => ({
           name,
           description,
@@ -159,7 +173,7 @@ export default function App() {
 
     if (totalSkippedDupes > 0) {
       setBatchWarning(
-        `Deduplication skipped ${totalSkippedDupes} duplicate propert${totalSkippedDupes === 1 ? 'y' : 'ies'} already in your table or Supabase.`
+        `Deduplication skipped ${totalSkippedDupes} duplicate record${totalSkippedDupes === 1 ? '' : 's'} already in your table or Supabase.`
       );
     }
 
@@ -176,6 +190,7 @@ export default function App() {
         rawText,
         sourceName,
         profile: activeProfile,
+        profileGuidance: activeGuidance,
         customFields: customFields.map(({ name, description }) => ({
           name,
           description,
@@ -218,15 +233,15 @@ export default function App() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 bg-clip-text text-xl font-extrabold tracking-tight text-transparent">
-                  REMP PDF Command Center
+                  REMP Lead Command Center
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                   <Zap className="h-3 w-3 fill-amber-500 text-amber-600" />
-                  AI Powered
+                  6 Verticals
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-500">
-                Real Estate Management Partners • PDFs, Vision OCR, CSV/Excel &amp; Skip-Tracing ✨
+                Real Estate • Cell &amp; Internet • Loans • Insurance • Auto &amp; Fleet • Home Services ✨
               </p>
             </div>
           </div>
@@ -256,6 +271,8 @@ export default function App() {
 
       <main className="relative mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
         <ExtractionConfig
+          industryId={industryId}
+          onSelectIndustry={handleSelectIndustry}
           profileMode={profileMode}
           setProfileMode={setProfileMode}
           customProfileName={customProfileName}

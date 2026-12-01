@@ -159,10 +159,11 @@ function buildJsonSchema(customFields = []) {
   };
 }
 
-function buildInstructionText({ rawText, fileName, profile, customFields, isMultimodal }) {
+function buildInstructionText({ rawText, fileName, profile, profileGuidance, customFields, isMultimodal }) {
   const guidance =
+    profileGuidance ||
     PROFILE_GUIDANCE[profile] ||
-    `Target document context: Custom extraction profile "${profile}". Adapt extraction to capture the primary person, property, and entity/affiliation.`;
+    `Target document context: "${profile}". Extract the primary decision-maker/prospect as target_person, their street/service/property address as associated_property, and their company/carrier/lender/entity + role as professional_affiliation.`;
 
   const customSection =
     customFields.length > 0
@@ -172,7 +173,7 @@ function buildInstructionText({ rawText, fileName, profile, customFields, isMult
       : '';
 
   const lines = [
-    'You are a precision real-estate document data extraction engine for Real Estate Management Partners (REMP).',
+    'You are a precision multi-industry lead & document data extraction engine.',
     isMultimodal
       ? 'Read the attached scanned PDF or image carefully using OCR/vision and extract structured entities.'
       : 'Extract structured entities from the raw document text below, even if the layout is inconsistent, multi-column, or noisy.',
@@ -331,7 +332,7 @@ async function extractWithOpenAI({ prompt, schema, apiKey }) {
   return parseJsonSafely(content);
 }
 
-async function runLlmExtraction({ rawText, fileName, profile, customFields, mediaPart, extractionMethod }) {
+async function runLlmExtraction({ rawText, fileName, profile, profileGuidance, customFields, mediaPart, extractionMethod }) {
   const geminiKey = getEnv('GEMINI_API_KEY');
   const openaiKey = getEnv('OPENAI_API_KEY');
   const preferred = (getEnv('LLM_PROVIDER') || '').toLowerCase();
@@ -341,6 +342,7 @@ async function runLlmExtraction({ rawText, fileName, profile, customFields, medi
     rawText,
     fileName,
     profile,
+    profileGuidance,
     customFields,
     isMultimodal: Boolean(mediaPart),
   });
@@ -374,6 +376,7 @@ async function parseIncomingRequest(req) {
   if (contentType.includes('multipart/form-data')) {
     const formData = await req.formData();
     const profile = asString(formData.get('profile')) || 'Realtor / Stale Listing';
+    const profileGuidance = asString(formData.get('profileGuidance'));
     const customFieldsRaw = formData.get('customFields');
     let customFields = [];
     if (customFieldsRaw) {
@@ -397,11 +400,12 @@ async function parseIncomingRequest(req) {
         });
       }
     }
-    return { files, rawTextInput: null, profile, customFields };
+    return { files, rawTextInput: null, profile, profileGuidance, customFields };
   }
 
   const body = await req.json();
   const profile = asString(body?.profile) || 'Realtor / Stale Listing';
+  const profileGuidance = asString(body?.profileGuidance);
   const customFields = Array.isArray(body?.customFields) ? body.customFields : [];
 
   if (body?.rawText) {
@@ -412,6 +416,7 @@ async function parseIncomingRequest(req) {
         text: asString(body.rawText),
       },
       profile,
+      profileGuidance,
       customFields,
     };
   }
@@ -427,7 +432,7 @@ async function parseIncomingRequest(req) {
     };
   });
 
-  return { files, rawTextInput: null, profile, customFields };
+  return { files, rawTextInput: null, profile, profileGuidance, customFields };
 }
 
 export default async (req) => {
@@ -439,7 +444,7 @@ export default async (req) => {
   }
 
   try {
-    const { files, rawTextInput, profile, customFields } = await parseIncomingRequest(req);
+    const { files, rawTextInput, profile, profileGuidance, customFields } = await parseIncomingRequest(req);
 
     if ((!files || files.length === 0) && !rawTextInput) {
       return Response.json(
@@ -456,6 +461,7 @@ export default async (req) => {
         rawText: rawTextInput.text,
         fileName: rawTextInput.name,
         profile,
+        profileGuidance,
         customFields,
         extractionMethod: 'pasted_text',
       });
@@ -471,6 +477,7 @@ export default async (req) => {
             rawText: '',
             fileName: file.name,
             profile,
+            profileGuidance,
             customFields,
             mediaPart: {
               type: 'image',
@@ -492,6 +499,7 @@ export default async (req) => {
             rawText: '',
             fileName: file.name,
             profile,
+            profileGuidance,
             customFields,
             mediaPart: {
               type: 'document',
@@ -508,6 +516,7 @@ export default async (req) => {
           rawText,
           fileName: file.name,
           profile,
+          profileGuidance,
           customFields,
           extractionMethod: 'pdf_text',
         });
