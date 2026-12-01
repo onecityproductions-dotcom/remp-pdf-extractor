@@ -34,13 +34,15 @@ function mapFeedRecord(row, sourceUrl) {
   }
 
   return {
-    full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname', 'dbaname']),
+    full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname', 'dbaname', 'nadname1']),
     email: getAny(['email', 'emailaddress']) || null,
     phone: getAny(['phone', 'phonenumber', 'telephone', 'mobile']) || null,
-    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'fulladdr']),
-    city,
-    state: getAny(['state', 'sitestate', 'phystate']) || 'FL',
-    zip_code: zip,
+    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'physstreet', 'fulladdr']),
+    city: city || getAny(['physcity']),
+    state: getAny(['state', 'sitestate', 'phystate', 'physstate']) || 'FL',
+    zip_code: zip || getAny(['physzip']),
+    mailing_address: getAny(['mailingaddress', 'mailaddress', 'nadadd1']),
+    mailing_state: getAny(['mailingstate', 'mailstate', 'nadstate']),
     entity_name: getAny(['entityname', 'company', 'llc', 'dbaname', 'legalname', 'occclassdesc']),
     source_file: sourceUrl,
   };
@@ -50,6 +52,8 @@ const DEFAULT_TAMPA_POC_FEEDS = [
   "https://data.transportation.gov/resource/az4n-8mr2.json?phy_city=TAMPA&$where=status_code='A'&$limit=10",
   'https://maps.hillsboroughcounty.org/arcgis/rest/services/PermitsPlus/ResidentialCommericalIssuedPermitsCertOccMapService/FeatureServer/0/query?where=1%3D1&outFields=*&orderByFields=Issued+DESC&resultRecordCount=10&f=json',
   "https://maps.hillsboroughcounty.org/arcgis/rest/services/PAO/HC_Properties/FeatureServer/0/query?where=MUNICIPALITY%3D'T'&outFields=*&resultRecordCount=10&f=json",
+  "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=HAS_HX%3D'No'+AND+NAD_STATE%3C%3E'FL'+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=10&f=json",
+  "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=SALE_YEAR%3E%3D2023+AND+SALE_AMT%3E150000+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=10&f=json",
 ];
 
 export default async () => {

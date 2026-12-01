@@ -89,7 +89,7 @@ function mapOpenDataRow(row, sourceUrl) {
     return '';
   };
 
-  let city = getAny(['city', 'sitecity', 'phycity', 'msag', 'postalcomm', 'city1']);
+  let city = getAny(['city', 'sitecity', 'phycity', 'physcity', 'msag', 'postalcomm', 'city1']);
   let zip = getAny(['zip', 'zipcode', 'sitezip', 'phyzip']);
 
   // PermitsPlus often packs "TPA 33610" into CITY_1
@@ -103,13 +103,15 @@ function mapOpenDataRow(row, sourceUrl) {
   }
 
   return {
-    full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname', 'dbaname']),
+    full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname', 'dbaname', 'nadname1']),
     email: getAny(['email', 'emailaddress']) || null,
     phone: getAny(['phone', 'phonenumber', 'telephone', 'mobile']) || null,
-    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'fulladdr']),
+    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'physstreet', 'fulladdr']),
     city,
-    state: getAny(['state', 'sitestate', 'phystate']) || 'FL',
-    zip_code: zip,
+    state: getAny(['state', 'sitestate', 'phystate', 'physstate']) || 'FL',
+    zip_code: zip || getAny(['physzip']),
+    mailing_address: getAny(['mailingaddress', 'mailaddress', 'nadadd1']),
+    mailing_state: getAny(['mailingstate', 'mailstate', 'nadstate']),
     entity_name: getAny(['entityname', 'company', 'llc', 'dbaname', 'legalname', 'occclassdesc']),
     source_file: sourceUrl,
   };

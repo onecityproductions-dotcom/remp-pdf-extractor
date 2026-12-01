@@ -35,6 +35,7 @@ export default function SkipTracerPanel({ records, setRecords }) {
   const [isFeeding, setIsFeeding] = useState(false);
   const [feedStatus, setFeedStatus] = useState(null);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [copiedGmailScript, setCopiedGmailScript] = useState(false);
 
   const ingestWebhookUrl =
     typeof window !== 'undefined'
@@ -205,6 +206,30 @@ export default function SkipTracerPanel({ records, setRecords }) {
     await navigator.clipboard.writeText(ingestWebhookUrl);
     setCopiedWebhook(true);
     setTimeout(() => setCopiedWebhook(false), 1800);
+  };
+
+  const handleCopyGmailScript = async () => {
+    const script = `function forwardLeadEmailsToRemp() {
+  var threads = GmailApp.search('label:REMP-Leads is:unread');
+  for (var i = 0; i < threads.length; i++) {
+    var msgs = threads[i].getMessages();
+    for (var j = 0; j < msgs.length; j++) {
+      UrlFetchApp.fetch('${ingestWebhookUrl}', {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({
+          rawText: msgs[j].getPlainBody(),
+          sourceName: 'Gmail Alert: ' + msgs[j].getSubject(),
+          profile: 'Realtor / Stale Listing'
+        })
+      });
+    }
+    threads[i].markRead();
+  }
+}`;
+    await navigator.clipboard.writeText(script);
+    setCopiedGmailScript(true);
+    setTimeout(() => setCopiedGmailScript(false), 2000);
   };
 
   const handleRunFeedNow = async (e) => {
@@ -520,6 +545,14 @@ export default function SkipTracerPanel({ records, setRecords }) {
               label: '🏠📱 Hillsborough Properties (PAO)',
               url: "https://maps.hillsboroughcounty.org/arcgis/rest/services/PAO/HC_Properties/FeatureServer/0/query?where=MUNICIPALITY%3D'T'&outFields=*&resultRecordCount=15&f=json",
             },
+            {
+              label: '🏠 Pasco Out-of-State Absentee',
+              url: "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=HAS_HX%3D'No'+AND+NAD_STATE%3C%3E'FL'+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=15&f=json",
+            },
+            {
+              label: '💰 Pasco 2023+ High-Rate Refi',
+              url: "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=SALE_YEAR%3E%3D2023+AND+SALE_AMT%3E150000+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=15&f=json",
+            },
           ].map((preset) => (
             <button
               key={preset.label}
@@ -530,6 +563,51 @@ export default function SkipTracerPanel({ records, setRecords }) {
               {preset.label}
             </button>
           ))}
+        </div>
+
+        {/* 5 Tampa Bay Lead Sources & Gmail Auto-Forwarder */}
+        <div className="mt-4 border-t border-indigo-200/60 pt-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-indigo-900">
+              5 Tampa Bay Lead Sources (Drop CSV/PDF into Step 2 or Auto-Forward)
+            </span>
+            <button
+              type="button"
+              onClick={handleCopyGmailScript}
+              className="inline-flex items-center gap-1 rounded-lg border border-fuchsia-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-fuchsia-800 hover:bg-fuchsia-50"
+            >
+              {copiedGmailScript ? (
+                <>
+                  <Check className="h-3 w-3 text-emerald-600" />
+                  Gmail Script Copied!
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3" />
+                  Copy Free Gmail Auto-Forwarder Script
+                </>
+              )}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 text-[11px]">
+            {[
+              { label: 'DBPR License CSVs (Realtors/Contractors)', url: 'https://www.myfloridalicense.com/datamart/cosmetologyPublicLists.asp' },
+              { label: 'FL Sunbiz New LLCs', url: 'https://dos.fl.gov/sunbiz/' },
+              { label: 'Hillsborough PAO Bulk', url: 'https://downloads.hcpafl.org/' },
+              { label: 'Pinellas PAO Bulk', url: 'https://www.pcpao.gov/tools-data/data-downloads' },
+              { label: 'Hillsborough Clerk (Lis Pendens / Probate)', url: 'https://publicrecord.hillsclerk.com/orbs/search' },
+            ].map((src) => (
+              <a
+                key={src.label}
+                href={src.url}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:border-indigo-300 hover:text-indigo-700"
+              >
+                {src.label} ↗
+              </a>
+            ))}
+          </div>
         </div>
 
         {feedStatus && (

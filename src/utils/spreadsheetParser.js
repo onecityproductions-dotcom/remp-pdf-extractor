@@ -66,6 +66,9 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
       'contactname',
       'agentname',
       'listingagent',
+      'licenseename',
+      'registeredagent',
+      'officername',
     ]);
     const email = pickField(row, ['email', 'emailaddress', 'owneremail', 'agentemail']);
     const phone = pickField(row, ['phone', 'phonenumber', 'mobile', 'cell', 'telephone']);
@@ -78,19 +81,23 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
       'address',
       'siteaddr',
       'propaddr',
+      'locationaddress',
+      'principaladdress',
+      'physstreet',
     ]);
-    const city = pickField(row, ['city', 'sitecity', 'propertycity', 'situscity']);
-    const state = pickField(row, ['state', 'sitestate', 'propertystate', 'situsstate']) || 'FL';
-    const zipCode = pickField(row, ['zip', 'zipcode', 'sitezip', 'propertyzip', 'postalcode']);
+    const city = pickField(row, ['city', 'sitecity', 'propertycity', 'situscity', 'locationcity', 'physcity']);
+    const state = pickField(row, ['state', 'sitestate', 'propertystate', 'situsstate', 'locationstate', 'physstate']) || 'FL';
+    const zipCode = pickField(row, ['zip', 'zipcode', 'sitezip', 'propertyzip', 'postalcode', 'locationzip', 'physzip']);
 
     const mailingAddress = pickField(row, [
       'mailingaddress',
       'mailaddress',
       'mailaddr',
       'owneraddress',
+      'nadadd1',
     ]);
-    const mailingState = pickField(row, ['mailingstate', 'mailstate', 'ownerstate']);
-    const entityName = pickField(row, ['entityname', 'brokerage', 'company', 'llc', 'brokerageorentity']);
+    const mailingState = pickField(row, ['mailingstate', 'mailstate', 'ownerstate', 'nadstate']);
+    const entityName = pickField(row, ['entityname', 'brokerage', 'company', 'llc', 'brokerageorentity', 'businessname', 'dbaname']);
     const parcelId = pickField(row, ['parcelid', 'folio', 'apn', 'pin']);
 
     if (!streetAddress && !fullName) continue;
