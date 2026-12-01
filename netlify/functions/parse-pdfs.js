@@ -273,21 +273,41 @@ async function extractWithGemini({ prompt, schema, apiKey, mediaPart }) {
       ]
     : prompt;
 
-  const interaction = await ai.interactions.create({
-    model: getEnv('GEMINI_MODEL') || 'gemini-4-hydrogen',
-    input,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema,
-    },
-  });
+  const primaryModel = getEnv('GEMINI_MODEL') || 'gemini-4-hydrogen';
+  const modelsToTry = [primaryModel, 'gemini-3.5-flash-lite'].filter(
+    (m, idx, arr) => m && arr.indexOf(m) === idx
+  );
 
-  const text = interaction.output_text;
-  if (!text) {
-    throw new Error('Gemini returned an empty response.');
+  let lastErr;
+  for (const model of modelsToTry) {
+    try {
+      const interaction = await ai.interactions.create({
+        model,
+        input,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema,
+        },
+      });
+
+      const text = interaction.output_text;
+      if (!text) {
+        throw new Error('Gemini returned an empty response.');
+      }
+      return parseJsonSafely(text);
+    } catch (err) {
+      lastErr = err;
+    }
   }
-  return parseJsonSafely(text);
+
+  const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
+  if (msg.includes('403')) {
+    throw new Error(
+      'Gemini API returned 403 Forbidden. Check that GEMINI_API_KEY in Netlify is valid, has the Generative Language API enabled, and has no HTTP Referrer restriction blocking server-side Netlify Functions.'
+    );
+  }
+  throw lastErr;
 }
 
 async function extractWithOpenAI({ prompt, schema, apiKey }) {
