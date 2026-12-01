@@ -542,6 +542,10 @@ export default function SkipTracerPanel({
           </span>
           {[
             {
+              label: '🏘️ Hillsborough HOAs & CAMs (Fiber/Roofing/Insurance)',
+              url: 'https://maps.hillsboroughcounty.org/arcgis/rest/services/HOA/HOANOA/FeatureServer/0/query?where=Contact_Address+IS+NOT+NULL&outFields=*&resultRecordCount=15&f=json',
+            },
+            {
               label: '📱💰🚗🛡️ Tampa Active Businesses (DOT/FMCSA)',
               url: "https://data.transportation.gov/resource/az4n-8mr2.json?phy_city=TAMPA&$where=status_code='A'&$limit=15",
             },
