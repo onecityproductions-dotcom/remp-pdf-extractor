@@ -128,8 +128,47 @@ const DEFAULT_TAMPA_POC_FEEDS = [
   },
 ];
 
+const WEEKLY_EXPANSION_CITIES = [
+  { week: 2, city: 'ST PETERSBURG', state: 'FL', label: 'Pinellas (St. Petersburg)' },
+  { week: 2, city: 'CLEARWATER', state: 'FL', label: 'Pinellas (Clearwater)' },
+  { week: 3, city: 'ORLANDO', state: 'FL', label: 'Orange (Orlando)' },
+  { week: 3, city: 'SARASOTA', state: 'FL', label: 'Sarasota County' },
+  { week: 4, city: 'JACKSONVILLE', state: 'FL', label: 'Duval (Jacksonville)' },
+  { week: 4, city: 'MIAMI', state: 'FL', label: 'Miami-Dade' },
+];
+
+function getActiveWeekNumber() {
+  const startRaw = asString(getEnv('EXPANSION_START_DATE')) || '2026-12-01';
+  const startMs = Date.parse(startRaw);
+  if (Number.isNaN(startMs)) return 1;
+  const diffDays = Math.max(0, Math.floor((Date.now() - startMs) / (1000 * 60 * 60 * 24)));
+  return Math.floor(diffDays / 7) + 1;
+}
+
+function buildWeeklyExpansionFeeds(currentWeek) {
+  const feeds = [];
+  for (const target of WEEKLY_EXPANSION_CITIES) {
+    if (currentWeek < target.week) continue;
+    const encodedCity = encodeURIComponent(target.city);
+    feeds.push({
+      label: `${target.label} Active Businesses (Auto & Fleet)`,
+      industry_id: 'auto',
+      profile_id: 'Commercial DOT / Fleet Sales',
+      url: `https://data.transportation.gov/resource/az4n-8mr2.json?phy_city=${encodedCity}&phy_state=${target.state}&$where=status_code='A'&$limit=50`,
+    });
+    feeds.push({
+      label: `${target.label} Medical & Dental Practices (NPI)`,
+      industry_id: 'medical',
+      profile_id: 'Medical & Dental Practices',
+      url: `https://npiregistry.cms.hhs.gov/api/?version=2.1&city=${encodedCity}&state=${target.state}&enumeration_type=NPI-2&limit=50`,
+    });
+  }
+  return feeds;
+}
+
 export default async () => {
   const rawUrls = asString(getEnv('AUTO_FEED_URLS'));
+  const currentWeek = getActiveWeekNumber();
   const feeds = rawUrls
     ? rawUrls
         .split(',')
@@ -141,7 +180,9 @@ export default async () => {
           profile_id: 'Absentee Homeowner',
           url,
         }))
-    : DEFAULT_TAMPA_POC_FEEDS;
+    : [...DEFAULT_TAMPA_POC_FEEDS, ...buildWeeklyExpansionFeeds(currentWeek)];
+
+  console.log(`Auto-feeder running for Week ${currentWeek} with ${feeds.length} active feed(s).`);
 
   const fetchedBatches = await Promise.all(
     feeds.map(async (feed) => {
