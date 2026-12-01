@@ -249,8 +249,18 @@ export default async (req) => {
               : [];
       leads = rows.slice(0, 100).map((r) => mapOpenDataRow(r, asString(body.feedUrl))).filter((l) => l.street_address);
     } else if (body?.rawText) {
-      const extracted = await extractFromRawText(asString(body.rawText), asString(body.profile));
-      leads = [{ ...extracted, source_file: asString(body.sourceName) || 'Inbound Email / Text' }];
+      const profile = asString(body.profile) || 'Inbound Lead';
+      const extracted = await extractFromRawText(asString(body.rawText), profile);
+      leads = [
+        {
+          ...extracted,
+          source_file: asString(body.sourceName) || 'Inbound Email / Text',
+          meta_data: {
+            industry_id: 'real_estate',
+            profile_id: profile,
+          },
+        },
+      ];
     } else if (Array.isArray(body?.leads)) {
       leads = body.leads;
     } else if (body && typeof body === 'object') {

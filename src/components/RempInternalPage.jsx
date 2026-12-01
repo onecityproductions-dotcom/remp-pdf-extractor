@@ -1,16 +1,23 @@
 import { useMemo, useState } from 'react';
 import {
   Building2,
+  Check,
+  CheckCircle2,
   ClipboardList,
+  Copy,
   Database,
   Download,
   Home,
   Loader2,
+  Mail,
   Printer,
+  Radio,
   RefreshCw,
   Search,
   Sparkles,
+  Target,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   fetchLeadsFromSupabase,
@@ -32,9 +39,28 @@ export default function RempInternalPage({
   const [enrichingUid, setEnrichingUid] = useState(null);
   const [statusBanner, setStatusBanner] = useState(null);
 
-  // BPO Worksheet modal state
+  // Quick BPO Order Catcher
+  const [quickAddress, setQuickAddress] = useState('');
+  const [quickZip, setQuickZip] = useState('');
+  const [quickClient, setQuickClient] = useState('');
+  const [isCatchingBpo, setIsCatchingBpo] = useState(false);
+  const [copiedBpoScript, setCopiedBpoScript] = useState(false);
+
+  // Daily 10+ BPO Goal Tracker (persisted per day in localStorage)
+  const todayKey = `remp_bpo_statuses_${new Date().toISOString().slice(0, 10)}`;
+  const [bpoStatuses, setBpoStatuses] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(todayKey) || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  // BPO Worksheet modal & Pitch modal
   const [bpoLoadingUid, setBpoLoadingUid] = useState(null);
   const [bpoWorksheet, setBpoWorksheet] = useState(null);
+  const [pitchModal, setPitchModal] = useState(null);
+  const [copiedPitch, setCopiedPitch] = useState(false);
 
   const bpoCount = useMemo(
     () => rempRecords.filter((r) => r.meta_data?.profile_id === 'BPO & REO Sources').length,
@@ -44,6 +70,24 @@ export default function RempInternalPage({
     () => rempRecords.filter((r) => r.meta_data?.profile_id === 'Absentee Homeowner').length,
     [rempRecords]
   );
+
+  const completedBpoToday = useMemo(
+    () => Object.values(bpoStatuses).filter((s) => s === 'accepted' || s === 'done').length,
+    [bpoStatuses]
+  );
+  const dailyGoalPct = Math.min(100, Math.round((completedBpoToday / 10) * 100));
+
+  const setRowBpoStatus = (uid, nextStatus) => {
+    setBpoStatuses((prev) => {
+      const updated = { ...prev, [uid]: nextStatus };
+      try {
+        localStorage.setItem(todayKey, JSON.stringify(updated));
+      } catch {
+        // ignore storage quota errors
+      }
+      return updated;
+    });
+  };
 
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -103,6 +147,99 @@ export default function RempInternalPage({
     } finally {
       setIsLoadingSupabase(false);
     }
+  };
+
+  const handleCatchQuickBpo = async (e) => {
+    e.preventDefault();
+    if (!quickAddress.trim()) return;
+    setIsCatchingBpo(true);
+    setStatusBanner(null);
+
+    const uid = crypto.randomUUID();
+    const newRecord = {
+      document_type: 'BPO Order',
+      extracted_entities: {
+        target_person: {
+          full_name: quickClient.trim() || 'BPO Desk / Asset Manager',
+          email: '',
+          phone: '',
+        },
+        associated_property: {
+          street_address: quickAddress.trim(),
+          city: '',
+          state: 'FL',
+          zip_code: quickZip.trim(),
+        },
+        professional_affiliation: {
+          brokerage_or_entity: quickClient.trim() || 'Direct BPO Order',
+          role: 'BPO Client',
+        },
+      },
+      meta_data: {
+        lead_uid: uid,
+        industry_id: 'real_estate',
+        profile_id: 'BPO & REO Sources',
+        source_file: 'REMP Quick BPO Catcher',
+        processing_timestamp: new Date().toISOString(),
+        lead_score: 95,
+      },
+    };
+
+    setAllRecords((prev) => [newRecord, ...prev]);
+    setRowBpoStatus(uid, 'accepted');
+    setActiveTab('bpo');
+
+    try {
+      const res = await fetch('/.netlify/functions/bpo-worksheet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          street_address: quickAddress.trim(),
+          zip_code: quickZip.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setBpoWorksheet({ record: newRecord, data });
+      }
+      setQuickAddress('');
+      setQuickZip('');
+      setQuickClient('');
+    } catch {
+      // still added to queue
+    } finally {
+      setIsCatchingBpo(false);
+    }
+  };
+
+  const handleCopyBpoGmailScript = async () => {
+    const ingestUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/.netlify/functions/ingest-lead`
+        : 'https://remp-pdf-extractor.netlify.app/.netlify/functions/ingest-lead';
+
+    const script = `function catchIncomingBpoOrders() {
+  var query = '(ClearCapital OR SingleSource OR Altisource OR ProTeck OR ServiceLink OR "BPO Order") is:unread';
+  var threads = GmailApp.search(query);
+  for (var i = 0; i < threads.length; i++) {
+    var msgs = threads[i].getMessages();
+    for (var j = 0; j < msgs.length; j++) {
+      UrlFetchApp.fetch('${ingestUrl}', {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({
+          rawText: msgs[j].getPlainBody(),
+          sourceName: 'BPO Panel Alert: ' + msgs[j].getSubject(),
+          profile: 'BPO & REO Sources'
+        })
+      });
+    }
+    threads[i].markRead();
+  }
+}`;
+    await navigator.clipboard.writeText(script);
+    setCopiedBpoScript(true);
+    setTimeout(() => setCopiedBpoScript(false), 2000);
   };
 
   const handleEnrichRow = async (record) => {
@@ -198,6 +335,24 @@ export default function RempInternalPage({
     }
   };
 
+  const openPitchModal = (record) => {
+    const person = record.extracted_entities?.target_person ?? {};
+    const prop = record.extracted_entities?.associated_property ?? {};
+    const aff = record.extracted_entities?.professional_affiliation ?? {};
+    const isBpo = record.meta_data?.profile_id === 'BPO & REO Sources';
+    const addr = [prop.street_address, prop.city, prop.state, prop.zip_code].filter(Boolean).join(', ');
+
+    const text = isBpo
+      ? `Hi ${person.full_name || 'Team'},\n\nI'm a licensed Florida Broker with Real Estate Management Partners (REMP) covering Tampa Bay (Hillsborough, Pinellas & Pasco).\n\nI saw the recent filing on ${addr}${aff.brokerage_or_entity ? ` (${aff.brokerage_or_entity})` : ''}. If you need a fast, accurate 24-hour Exterior or Interior BPO—or full REO asset management & disposition—we handle these directly with no AMC delays.\n\nHappy to send over a sample BPO package today. What is the best email for valuation requests?\n\nBest,\nReal Estate Management Partners (REMP)`
+      : `Hi ${person.full_name || 'Homeowner'},\n\nI'm reaching out from Real Estate Management Partners (REMP) in Tampa Bay regarding your property at ${addr}.\n\nBecause you own the home from out of area, I wanted to see if you're happy with your current management/rental performance—we specialize in hands-free Tampa Bay property management with full tenant screening, maintenance oversight, and transparent owner reporting.\n\nWould you be open to a quick 5-minute rental market & management review this week?\n\nBest,\nReal Estate Management Partners (REMP)`;
+
+    setPitchModal({
+      title: isBpo ? 'Direct BPO Outreach Script' : 'Out-of-State Property Management Pitch',
+      text,
+    });
+    setCopiedPitch(false);
+  };
+
   const handlePushRempSupabase = async () => {
     setIsSyncing(true);
     setStatusBanner(null);
@@ -224,20 +379,131 @@ export default function RempInternalPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="rounded-2xl border border-indigo-200 bg-white/95 p-6 shadow-sm backdrop-blur-sm">
+      {/* Daily 10+ BPO Goal & Quick BPO Catcher */}
+      <section className="rounded-2xl border border-emerald-200 bg-white/95 p-6 shadow-sm backdrop-blur-sm">
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
-                <Building2 className="h-4 w-4" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-sm">
+                <Target className="h-5 w-5" />
               </span>
-              <h2 className="text-lg font-extrabold text-slate-900">
-                REMP Internal Desk — BPO &amp; Property Management
-              </h2>
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  REMP Direct BPO Catcher &amp; Property Management Desk
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Catch panel blasts &amp; Day-0 default filings first, pull instant county comps, and convert out-of-state owners.
+                </p>
+              </div>
             </div>
-            <p className="mt-1 text-sm text-slate-500">
-              Dedicated internal workspace for REMP. Out-of-State Homeowners &amp; BPO/REO leads route here automatically—kept completely separate from the sellable Lead Marketplace.
-            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleCopyBpoGmailScript}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-200 bg-fuchsia-50 px-3.5 py-2 text-xs font-bold text-fuchsia-800 hover:bg-fuchsia-100"
+          >
+            {copiedBpoScript ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                BPO Panel Gmail Script Copied!
+              </>
+            ) : (
+              <>
+                <Radio className="h-3.5 w-3.5 text-fuchsia-600" />
+                Copy BPO Panel Auto-Catcher (Gmail Script)
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* 3 KPI Cards */}
+        <div className="mb-5 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50/60 p-4">
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase text-emerald-800">
+              <span>Today&apos;s BPO Goal (10+/Day)</span>
+              <span>{completedBpoToday} / 10</span>
+            </div>
+            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-emerald-200/70">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 transition-all"
+                style={{ width: `${dailyGoalPct}%` }}
+              />
+            </div>
+            <div className="mt-1.5 text-xs font-medium text-emerald-700">
+              {completedBpoToday >= 10 ? 'Daily 10+ BPO target hit!' : `${10 - completedBpoToday} more to hit 10 today`}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-sky-50/60 p-4">
+            <div className="text-[11px] font-bold uppercase text-indigo-800">
+              BPO &amp; REO Sources Queue
+            </div>
+            <div className="mt-1 text-2xl font-extrabold text-indigo-950">{bpoCount}</div>
+            <div className="text-xs text-indigo-700">Servicers, foreclosure firms &amp; orders</div>
+          </div>
+
+          <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50/60 p-4">
+            <div className="text-[11px] font-bold uppercase text-amber-800">
+              Property Management Pipeline
+            </div>
+            <div className="mt-1 text-2xl font-extrabold text-amber-950">{pmCount}</div>
+            <div className="text-xs text-amber-700">Out-of-state &amp; absentee homeowners</div>
+          </div>
+        </div>
+
+        {/* Quick BPO Order Catcher */}
+        <form
+          onSubmit={handleCatchQuickBpo}
+          className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4"
+        >
+          <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-indigo-900">
+            <Zap className="h-3.5 w-3.5 text-amber-500" />
+            Instant BPO Order Catcher (Drop Any Address → Auto-Pull Parcel &amp; Comps)
+          </div>
+          <div className="grid gap-2 sm:grid-cols-6">
+            <input
+              type="text"
+              required
+              value={quickAddress}
+              onChange={(e) => setQuickAddress(e.target.value)}
+              placeholder="Subject Street Address *"
+              className="rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none sm:col-span-3"
+            />
+            <input
+              type="text"
+              value={quickZip}
+              onChange={(e) => setQuickZip(e.target.value)}
+              placeholder="ZIP (for comps)"
+              className="rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+            />
+            <input
+              type="text"
+              value={quickClient}
+              onChange={(e) => setQuickClient(e.target.value)}
+              placeholder="Client / Panel (e.g. ClearCapital)"
+              className="rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={isCatchingBpo || !quickAddress.trim()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50"
+            >
+              {isCatchingBpo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ClipboardList className="h-3.5 w-3.5" />}
+              Catch &amp; Prep BPO
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* REMP Leads Table */}
+      <section className="rounded-2xl border border-indigo-200 bg-white/95 p-6 shadow-sm backdrop-blur-sm">
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-5 w-5 text-indigo-600" />
+            <h3 className="text-base font-extrabold text-slate-900">
+              REMP Internal Leads ({filteredRecords.length})
+            </h3>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -281,7 +547,7 @@ export default function RempInternalPage({
           </div>
         </div>
 
-        {/* Sub-tabs: All REMP vs BPO vs Property Management */}
+        {/* Sub-tabs */}
         <div className="mb-4 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
           <button
             type="button"
@@ -343,7 +609,7 @@ export default function RempInternalPage({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search REMP owners, lenders, attorneys, or addresses..."
+            placeholder="Search REMP owners, asset companies, foreclosure firms, or addresses..."
             className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
           />
         </div>
@@ -357,7 +623,7 @@ export default function RempInternalPage({
                 <th className="px-3 py-3">Contact</th>
                 <th className="px-3 py-3">Subject Property</th>
                 <th className="px-3 py-3">Asset Co / Servicer / Foreclosure Firm</th>
-                <th className="px-3 py-3">Source</th>
+                <th className="px-3 py-3">BPO Status</th>
                 <th className="px-3 py-3 text-right">REMP Tools</th>
               </tr>
             </thead>
@@ -365,7 +631,7 @@ export default function RempInternalPage({
               {filteredRecords.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-400">
-                    No REMP internal leads loaded yet. Click <strong>Load 8AM REMP Leads</strong> above or extract Absentee Homeowner / BPO &amp; REO documents!
+                    No REMP internal leads loaded yet. Click <strong>Load 8AM REMP Leads</strong> above or use the <strong>Instant BPO Order Catcher</strong>!
                   </td>
                 </tr>
               ) : (
@@ -376,6 +642,7 @@ export default function RempInternalPage({
                   const aff = record.extracted_entities?.professional_affiliation ?? {};
                   const pId = record.meta_data?.profile_id || 'REMP Lead';
                   const needsEnrich = !person.email || !person.phone;
+                  const rowStatus = bpoStatuses[uid] || 'new';
 
                   return (
                     <tr key={uid || idx} className="hover:bg-indigo-50/30">
@@ -425,8 +692,22 @@ export default function RempInternalPage({
                           {aff.role && <span className="text-[11px] text-slate-500">{aff.role}</span>}
                         </div>
                       </td>
-                      <td className="max-w-[160px] truncate px-3 py-2.5 text-slate-500" title={record.meta_data?.source_file}>
-                        {record.meta_data?.source_file}
+                      <td className="px-3 py-2.5">
+                        <select
+                          value={rowStatus}
+                          onChange={(e) => setRowBpoStatus(uid, e.target.value)}
+                          className={`rounded-lg border px-2 py-1 text-[11px] font-bold focus:outline-none ${
+                            rowStatus === 'done'
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                              : rowStatus === 'accepted'
+                                ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
+                                : 'border-slate-200 bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          <option value="new">New Lead</option>
+                          <option value="accepted">BPO Accepted</option>
+                          <option value="done">BPO Done ✓</option>
+                        </select>
                       </td>
                       <td className="px-3 py-2.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
@@ -447,6 +728,14 @@ export default function RempInternalPage({
                           )}
                           <button
                             type="button"
+                            onClick={() => openPitchModal(record)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                          >
+                            <Mail className="h-3 w-3" />
+                            Pitch
+                          </button>
+                          <button
+                            type="button"
                             disabled={bpoLoadingUid === uid}
                             onClick={() => handleGenerateBpoWorksheet(record)}
                             className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
@@ -456,7 +745,7 @@ export default function RempInternalPage({
                             ) : (
                               <ClipboardList className="h-3 w-3" />
                             )}
-                            BPO Worksheet
+                            Worksheet
                           </button>
                         </div>
                       </td>
@@ -468,6 +757,37 @@ export default function RempInternalPage({
           </table>
         </div>
       </section>
+
+      {/* Pitch Modal */}
+      {pitchModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-xl rounded-2xl border border-emerald-200 bg-white p-6 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-sm font-extrabold text-slate-900">{pitchModal.title}</h3>
+              <button type="button" onClick={() => setPitchModal(null)} className="rounded p-1 hover:bg-slate-100">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <pre className="whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-4 font-sans text-xs leading-relaxed text-slate-800">
+              {pitchModal.text}
+            </pre>
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(pitchModal.text);
+                  setCopiedPitch(true);
+                  setTimeout(() => setCopiedPitch(false), 1800);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+              >
+                {copiedPitch ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedPitch ? 'Copied!' : 'Copy Outreach Script'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* BPO Worksheet Modal */}
       {bpoWorksheet && (
@@ -529,7 +849,7 @@ export default function RempInternalPage({
                 {bpoWorksheet.data.hillsborough_permits?.length > 0 ? (
                   <ul className="space-y-1.5">
                     {bpoWorksheet.data.hillsborough_permits.map((p, i) => (
-                      <li key={i} className="rounded bg-white p-2 border border-slate-200">
+                      <li key={i} className="rounded border border-slate-200 bg-white p-2">
                         <div className="font-semibold">{p.PERMIT__} — {p.PERMIT_TYPE} ({p.STATUS_1})</div>
                         <div className="text-slate-600">{p.JOB_TITLE} • Val: ${Number(p.VAL_TOTAL || 0).toLocaleString()}</div>
                       </li>
