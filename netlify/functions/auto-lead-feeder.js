@@ -21,29 +21,30 @@ function mapFeedRecord(row, feed) {
     return '';
   };
 
-  let city = getAny(['city', 'sitecity', 'phycity', 'physcity', 'msag', 'postalcomm', 'city1']);
-  let zip = getAny(['zip', 'zipcode', 'sitezip', 'phyzip', 'physzip']);
+  let city = getAny(['city', 'sitecity', 'phycity', 'physcity', 'msag', 'postalcomm', 'city1', 'contactcitystate']);
+  let zip = getAny(['zip', 'zipcode', 'sitezip', 'phyzip', 'physzip', 'contactzipcode']);
 
-  if (city && !zip) {
+  if (city) {
     const zipMatch = city.match(/\b(\d{5})\b/);
-    if (zipMatch) {
+    if (zipMatch && !zip) {
       zip = zipMatch[1];
       city = city.replace(zipMatch[1], '').trim();
-      if (city.toUpperCase() === 'TPA') city = 'Tampa';
     }
+    city = city.replace(/\s+FL$/i, '').trim();
+    if (city.toUpperCase() === 'TPA') city = 'Tampa';
   }
 
   return {
-    full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname', 'dbaname', 'nadname1']),
-    email: getAny(['email', 'emailaddress']) || null,
-    phone: getAny(['phone', 'phonenumber', 'telephone', 'mobile']) || null,
-    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'physstreet', 'fulladdr']),
+    full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname', 'dbaname', 'nadname1', 'contactname', 'prezname']),
+    email: getAny(['email', 'emailaddress', 'contactemail', 'prezemail']) || null,
+    phone: getAny(['phone', 'phonenumber', 'telephone', 'mobile', 'contactwork', 'contacthome', 'prezwork']) || null,
+    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'physstreet', 'fulladdr', 'contactaddress', 'prezaddress']),
     city,
     state: getAny(['state', 'sitestate', 'phystate', 'physstate']) || 'FL',
     zip_code: zip,
     mailing_address: getAny(['mailingaddress', 'mailaddress', 'nadadd1']),
     mailing_state: getAny(['mailingstate', 'mailstate', 'nadstate']),
-    entity_name: getAny(['entityname', 'company', 'llc', 'dbaname', 'legalname', 'occclassdesc']),
+    entity_name: getAny(['entityname', 'company', 'llc', 'dbaname', 'legalname', 'occclassdesc', 'organizationname']),
     source_file: feed.label || feed.url,
     meta_data: {
       industry_id: feed.industry_id,
@@ -53,6 +54,12 @@ function mapFeedRecord(row, feed) {
 }
 
 const DEFAULT_TAMPA_POC_FEEDS = [
+  {
+    label: 'Hillsborough HOAs & CAMs (Bulk Fiber / Commercial Insurance / Home Services)',
+    industry_id: 'telecom',
+    profile_id: 'Commercial Wireless & Fiber',
+    url: 'https://maps.hillsboroughcounty.org/arcgis/rest/services/HOA/HOANOA/FeatureServer/0/query?where=Contact_Address+IS+NOT+NULL&outFields=*&resultRecordCount=10&f=json',
+  },
   {
     label: 'Tampa Active Businesses (Auto & Fleet)',
     industry_id: 'auto',
