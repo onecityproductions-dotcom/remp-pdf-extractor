@@ -107,6 +107,16 @@ async function traceWithTracerfy({ fullName, streetAddress, city, state, zipCode
   const endpoint = getEnv('TRACERFY_API_URL') || 'https://tracerfy.com/v1/api/trace/lookup/';
   const { firstName, lastName } = splitName(fullName);
 
+  const payload = {
+    address: streetAddress,
+    city,
+    state,
+    zip: zipCode,
+    find_owner: !firstName,
+  };
+  if (firstName) payload.first_name = firstName;
+  if (lastName) payload.last_name = lastName;
+
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -114,14 +124,7 @@ async function traceWithTracerfy({ fullName, streetAddress, city, state, zipCode
       'User-Agent': 'REMP-Lead-Command-Center/1.0',
       Authorization: `Bearer ${apiKey}`,
     },
-    body: JSON.stringify({
-      first_name: firstName,
-      last_name: lastName,
-      address: streetAddress,
-      city,
-      state,
-      zip: zipCode,
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (!response.ok) {
@@ -130,19 +133,26 @@ async function traceWithTracerfy({ fullName, streetAddress, city, state, zipCode
   }
 
   const data = await response.json();
-  const record = Array.isArray(data?.results) ? data.results[0] : data?.result || data;
+  const persons = Array.isArray(data?.persons)
+    ? data.persons
+    : Array.isArray(data?.results)
+      ? data.results
+      : [data?.result || data].filter(Boolean);
 
-  const rawPhones = Array.isArray(record?.phones) ? record.phones : [];
+  const rawPhones = persons.flatMap((person) =>
+    Array.isArray(person?.phones) ? person.phones : []
+  );
   const cleanPhones = rawPhones.filter((p) => {
     const isDnc = Boolean(p?.dnc || p?.is_dnc || p?.tcpa_dnc || p?.federal_dnc);
     return !isDnc && asString(p?.number || p?.phone || p);
   });
 
-  // Prefer mobile numbers over landlines
+  // Prefer mobile numbers over landlines, then lower rank number
   const rankedPhones = [...cleanPhones].sort((a, b) => {
     const aMobile = /mobile|cell|wireless/i.test(asString(a?.type || a?.line_type)) ? 0 : 1;
     const bMobile = /mobile|cell|wireless/i.test(asString(b?.type || b?.line_type)) ? 0 : 1;
-    return aMobile - bMobile;
+    if (aMobile !== bMobile) return aMobile - bMobile;
+    return (Number(a?.rank) || 99) - (Number(b?.rank) || 99);
   });
 
   const topPhoneObj = rankedPhones[0];
@@ -151,12 +161,14 @@ async function traceWithTracerfy({ fullName, streetAddress, city, state, zipCode
       ? topPhoneObj
       : asString(topPhoneObj?.number || topPhoneObj?.phone);
 
-  const rawEmails = Array.isArray(record?.emails) ? record.emails : [];
+  const rawEmails = persons.flatMap((person) =>
+    Array.isArray(person?.emails) ? person.emails : []
+  );
   const firstEmailObj = rawEmails[0];
   const topEmail =
     typeof firstEmailObj === 'string'
       ? firstEmailObj
-      : asString(firstEmailObj?.address || firstEmailObj?.email);
+      : asString(firstEmailObj?.email || firstEmailObj?.address);
 
   const hadOnlyDnc = rawPhones.length > 0 && cleanPhones.length === 0;
 
