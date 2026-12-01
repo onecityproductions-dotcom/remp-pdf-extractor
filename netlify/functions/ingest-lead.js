@@ -161,9 +161,13 @@ export async function ingestLeadsIntoSupabase(leads, sourceLabel = 'inbound_webh
   }
 
   if (toInsert.length > 0) {
-    const { error } = await supabase.from('scraped_leads').insert(toInsert);
-    if (error) {
-      throw new Error(`Supabase insert failed: ${error.message}`);
+    const CHUNK_SIZE = 100;
+    for (let i = 0; i < toInsert.length; i += CHUNK_SIZE) {
+      const chunk = toInsert.slice(i, i + CHUNK_SIZE);
+      const { error } = await supabase.from('scraped_leads').insert(chunk);
+      if (error) {
+        throw new Error(`Supabase insert failed: ${error.message}`);
+      }
     }
   }
 

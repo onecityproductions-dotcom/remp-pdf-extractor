@@ -58,43 +58,43 @@ const DEFAULT_TAMPA_POC_FEEDS = [
     label: 'Hillsborough HOAs & CAMs (Bulk Fiber / Commercial Insurance / Home Services)',
     industry_id: 'telecom',
     profile_id: 'Commercial Wireless & Fiber',
-    url: 'https://maps.hillsboroughcounty.org/arcgis/rest/services/HOA/HOANOA/FeatureServer/0/query?where=Contact_Address+IS+NOT+NULL&outFields=*&resultRecordCount=10&f=json',
+    url: 'https://maps.hillsboroughcounty.org/arcgis/rest/services/HOA/HOANOA/FeatureServer/0/query?where=Contact_Address+IS+NOT+NULL&outFields=*&resultRecordCount=100&f=json',
   },
   {
     label: 'Tampa Active Businesses (Auto & Fleet)',
     industry_id: 'auto',
     profile_id: 'Commercial DOT / Fleet Sales',
-    url: "https://data.transportation.gov/resource/az4n-8mr2.json?phy_city=TAMPA&$where=status_code='A'&$limit=10",
+    url: "https://data.transportation.gov/resource/az4n-8mr2.json?phy_city=TAMPA&$where=status_code='A'&$limit=100",
   },
   {
     label: 'Tampa Commercial Permits (Cell & Internet / Commercial Insurance)',
     industry_id: 'insurance',
     profile_id: 'Commercial / Workers Comp',
-    url: "https://maps.hillsboroughcounty.org/arcgis/rest/services/PermitsPlus/ResidentialCommericalIssuedPermitsCertOccMapService/FeatureServer/0/query?where=PERMIT_TYPE%3D'Commercial'&outFields=*&orderByFields=Issued+DESC&resultRecordCount=10&f=json",
+    url: "https://maps.hillsboroughcounty.org/arcgis/rest/services/PermitsPlus/ResidentialCommericalIssuedPermitsCertOccMapService/FeatureServer/0/query?where=PERMIT_TYPE%3D'Commercial'&outFields=*&orderByFields=Issued+DESC&resultRecordCount=100&f=json",
   },
   {
     label: 'Hillsborough Residential Permits (Home Services)',
     industry_id: 'home_services',
     profile_id: 'Roofing & Storm Permits',
-    url: "https://maps.hillsboroughcounty.org/arcgis/rest/services/PermitsPlus/ResidentialCommericalIssuedPermitsCertOccMapService/FeatureServer/0/query?where=PERMIT_TYPE%3D'Residential'&outFields=*&orderByFields=Issued+DESC&resultRecordCount=10&f=json",
+    url: "https://maps.hillsboroughcounty.org/arcgis/rest/services/PermitsPlus/ResidentialCommericalIssuedPermitsCertOccMapService/FeatureServer/0/query?where=PERMIT_TYPE%3D'Residential'&outFields=*&orderByFields=Issued+DESC&resultRecordCount=100&f=json",
   },
   {
     label: 'Hillsborough Properties (Real Estate)',
     industry_id: 'real_estate',
     profile_id: 'Absentee Homeowner',
-    url: "https://maps.hillsboroughcounty.org/arcgis/rest/services/PAO/HC_Properties/FeatureServer/0/query?where=MUNICIPALITY%3D'T'&outFields=*&resultRecordCount=10&f=json",
+    url: "https://maps.hillsboroughcounty.org/arcgis/rest/services/PAO/HC_Properties/FeatureServer/0/query?where=MUNICIPALITY%3D'T'&outFields=*&resultRecordCount=100&f=json",
   },
   {
     label: 'Pasco 2023+ High-Rate Refi (Loans & Mortgage)',
     industry_id: 'loans',
     profile_id: 'Residential Refi / High-Rate',
-    url: "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=SALE_YEAR%3E%3D2023+AND+SALE_AMT%3E150000+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=10&f=json",
+    url: "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=SALE_YEAR%3E%3D2023+AND+SALE_AMT%3E150000+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=100&f=json",
   },
   {
     label: 'Pasco Out-of-State Absentee (Cell & Internet / Real Estate)',
     industry_id: 'telecom',
     profile_id: 'New Mover Fiber Leads',
-    url: "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=HAS_HX%3D'No'+AND+NAD_STATE%3C%3E'FL'+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=10&f=json",
+    url: "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=HAS_HX%3D'No'+AND+NAD_STATE%3C%3E'FL'+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=100&f=json",
   },
 ];
 
@@ -113,38 +113,38 @@ export default async () => {
         }))
     : DEFAULT_TAMPA_POC_FEEDS;
 
-  for (const feed of feeds) {
-    try {
-      const res = await fetch(feed.url);
-      if (!res.ok) {
-        console.error(`Auto-feeder failed for ${feed.url}: HTTP ${res.status}`);
-        continue;
+  const fetchedBatches = await Promise.all(
+    feeds.map(async (feed) => {
+      try {
+        const res = await fetch(feed.url);
+        if (!res.ok) {
+          console.error(`Auto-feeder failed for ${feed.url}: HTTP ${res.status}`);
+          return [];
+        }
+        const data = await res.json();
+        const rows = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.features)
+            ? data.features.map((f) => f.attributes || f.properties || f)
+            : [];
+
+        return rows
+          .slice(0, 100)
+          .map((r) => mapFeedRecord(r, feed))
+          .filter((l) => l.street_address);
+      } catch (err) {
+        console.error(`Auto-feeder error for ${feed.label}:`, err);
+        return [];
       }
+    })
+  );
 
-      const data = await res.json();
-      const rows = Array.isArray(data)
-        ? data
-        : Array.isArray(data?.features)
-          ? data.features.map((f) => f.attributes || f.properties || f)
-          : [];
-
-      const leads = rows
-        .slice(0, 10)
-        .map((r) => mapFeedRecord(r, feed))
-        .filter((l) => l.street_address);
-
-      if (leads.length === 0) {
-        console.log(`Auto-feeder found 0 mappable rows at ${feed.label}`);
-        continue;
-      }
-
-      const summary = await ingestLeadsIntoSupabase(leads, feed.label);
-      console.log(
-        `Auto-feeder [${feed.industry_id}/${feed.profile_id}] ${feed.label}: inserted=${summary.inserted}, skippedDuplicates=${summary.skippedDuplicates}`
-      );
-    } catch (err) {
-      console.error(`Auto-feeder error for ${feed.label}:`, err);
-    }
+  const allLeads = fetchedBatches.flat();
+  if (allLeads.length > 0) {
+    const summary = await ingestLeadsIntoSupabase(allLeads, '8AM Tampa Auto-Feeder');
+    console.log(
+      `Auto-feeder batch complete: inserted=${summary.inserted}, skippedDuplicates=${summary.skippedDuplicates}`
+    );
   }
 };
 
