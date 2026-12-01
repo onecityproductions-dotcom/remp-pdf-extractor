@@ -30,6 +30,7 @@ export default function CompletedLeadsPanel({
   const [selectedIndustryId, setSelectedIndustryId] = useState(null);
   const [selectedProfileId, setSelectedProfileId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortOrder, setSortOrder] = useState('score_desc');
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [targetTable, setTargetTable] = useState('remp_extracted_records');
   const [isSyncing, setIsSyncing] = useState(false);
@@ -93,32 +94,40 @@ export default function CompletedLeadsPanel({
 
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return tabRecords;
-    return tabRecords.filter((record) => {
-      const person = record.extracted_entities?.target_person ?? {};
-      const prop = record.extracted_entities?.associated_property ?? {};
-      const aff = record.extracted_entities?.professional_affiliation ?? {};
-      const custom = record.extracted_entities?.custom_fields ?? {};
+    const list = !q
+      ? tabRecords
+      : tabRecords.filter((record) => {
+          const person = record.extracted_entities?.target_person ?? {};
+          const prop = record.extracted_entities?.associated_property ?? {};
+          const aff = record.extracted_entities?.professional_affiliation ?? {};
+          const custom = record.extracted_entities?.custom_fields ?? {};
 
-      return [
-        record.document_type,
-        person.full_name,
-        person.email,
-        person.phone,
-        prop.street_address,
-        prop.city,
-        prop.state,
-        prop.zip_code,
-        aff.brokerage_or_entity,
-        aff.role,
-        record.meta_data?.source_file,
-        ...Object.values(custom),
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
+          return [
+            record.document_type,
+            person.full_name,
+            person.email,
+            person.phone,
+            prop.street_address,
+            prop.city,
+            prop.state,
+            prop.zip_code,
+            aff.brokerage_or_entity,
+            aff.role,
+            record.meta_data?.source_file,
+            ...Object.values(custom),
+          ]
+            .join(' ')
+            .toLowerCase()
+            .includes(q);
+        });
+
+    if (sortOrder === 'default') return list;
+    return [...list].sort((a, b) => {
+      const sa = Number(a.meta_data?.lead_score ?? 50);
+      const sb = Number(b.meta_data?.lead_score ?? 50);
+      return sortOrder === 'score_desc' ? sb - sa : sa - sb;
     });
-  }, [tabRecords, searchQuery]);
+  }, [tabRecords, searchQuery, sortOrder]);
 
   const customFieldNames = useMemo(() => {
     const names = new Set(customFields.map((f) => f.name));
@@ -361,16 +370,28 @@ export default function CompletedLeadsPanel({
         </div>
       )}
 
-      {/* Search within active tab */}
-      <div className="relative mb-4">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-500" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={`Search completed ${currentIndustry.label} leads...`}
-          className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-        />
+      {/* Search & Sort within active tab */}
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-500" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={`Search completed ${currentIndustry.label} leads...`}
+            className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          />
+        </div>
+        <select
+          value={sortOrder}
+          onChange={(e) => setSortOrder(e.target.value)}
+          aria-label="Sort completed leads by quality score"
+          className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-sm font-semibold text-emerald-900 focus:border-emerald-500 focus:outline-none"
+        >
+          <option value="score_desc">Quality: Highest First ↓</option>
+          <option value="score_asc">Quality: Lowest First ↑</option>
+          <option value="default">Original Order</option>
+        </select>
       </div>
 
       {/* Table */}

@@ -142,6 +142,7 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     if (isOutOfState) score += 25;
     else if (isDifferentMailing) score += 15;
     if (foreclosureStatus) score += 15;
+    if (distressSignals.includes('high_equity')) score += 10;
     if (email) score += 15;
     if (phone) score += 15;
 

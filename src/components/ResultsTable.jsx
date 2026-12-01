@@ -27,6 +27,7 @@ export default function ResultsTable({
   const [industryFilter, setIndustryFilter] = useState('all');
   const [docTypeFilter, setDocTypeFilter] = useState('all');
   const [stateFilter, setStateFilter] = useState('all');
+  const [sortOrder, setSortOrder] = useState('score_desc');
   const [targetTable, setTargetTable] = useState('remp_extracted_records');
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [copiedJson, setCopiedJson] = useState(false);
@@ -109,6 +110,15 @@ export default function ResultsTable({
       return haystack.includes(q);
     });
   }, [records, searchQuery, industryFilter, docTypeFilter, stateFilter]);
+
+  const sortedRecords = useMemo(() => {
+    if (sortOrder === 'default') return filteredRecords;
+    return [...filteredRecords].sort((a, b) => {
+      const sa = Number(a.meta_data?.lead_score ?? 50);
+      const sb = Number(b.meta_data?.lead_score ?? 50);
+      return sortOrder === 'score_desc' ? sb - sa : sa - sb;
+    });
+  }, [filteredRecords, sortOrder]);
 
   const handlePushToSupabase = async () => {
     setIsSyncing(true);
@@ -243,8 +253,8 @@ export default function ResultsTable({
 
           <button
             type="button"
-            disabled={filteredRecords.length === 0}
-            onClick={() => exportRecordsToCsv(filteredRecords, customFieldNames)}
+            disabled={sortedRecords.length === 0}
+            onClick={() => exportRecordsToCsv(sortedRecords, customFieldNames)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-sm font-semibold text-indigo-800 shadow-xs transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
           >
             <Download className="h-4 w-4" />
@@ -388,6 +398,17 @@ export default function ResultsTable({
             </option>
           ))}
         </select>
+
+        <select
+          value={sortOrder}
+          onChange={(e) => setSortOrder(e.target.value)}
+          aria-label="Sort leads by quality score"
+          className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-sm font-semibold text-indigo-900 focus:border-indigo-500 focus:outline-none"
+        >
+          <option value="score_desc">Quality: Highest First ↓</option>
+          <option value="score_asc">Quality: Lowest First ↑</option>
+          <option value="default">Original Upload Order</option>
+        </select>
       </div>
 
       {/* Table */}
@@ -411,7 +432,7 @@ export default function ResultsTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 bg-white">
-            {filteredRecords.length === 0 ? (
+            {sortedRecords.length === 0 ? (
               <tr>
                 <td
                   colSpan={8 + customFieldNames.length}
@@ -423,7 +444,7 @@ export default function ResultsTable({
                 </td>
               </tr>
             ) : (
-              filteredRecords.map((record, idx) => {
+              sortedRecords.map((record, idx) => {
                 const uid = record.meta_data?.lead_uid;
                 const person = record.extracted_entities?.target_person ?? {};
                 const prop = record.extracted_entities?.associated_property ?? {};
