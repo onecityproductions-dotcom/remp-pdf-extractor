@@ -47,6 +47,61 @@ export async function fetchExistingPropertyAddresses() {
 }
 
 /**
+ * Fetch leads from Supabase `scraped_leads` and map them into strict REMP records
+ * preserving `industry_id` and `profile_id` for Section 3/4/5 routing.
+ */
+export async function fetchLeadsFromSupabase(limit = 500) {
+  if (!supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const { data, error } = await supabase
+    .from('scraped_leads')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    throw new Error(`Failed to load leads from Supabase: ${error.message}`);
+  }
+
+  return (data || []).map((row) => {
+    const rawMeta = row.raw_payload?.meta_data ?? {};
+    return {
+      document_type: row.raw_payload?.document_type || 'Auto-Fed Lead',
+      extracted_entities: {
+        target_person: {
+          full_name: row.full_name || '',
+          email: row.email || '',
+          phone: row.phone || '',
+        },
+        associated_property: {
+          street_address: row.street_address || '',
+          city: row.city || '',
+          state: row.state || '',
+          zip_code: row.zip_code || '',
+        },
+        professional_affiliation: {
+          brokerage_or_entity: row.entity_name || '',
+          role: row.enrichment_status || 'Lead',
+        },
+      },
+      meta_data: {
+        lead_uid: row.id || crypto.randomUUID(),
+        industry_id: rawMeta.industry_id || 'real_estate',
+        profile_id: rawMeta.profile_id || 'Absentee Homeowner',
+        source_file: row.source_file || 'Supabase Auto-Feeder',
+        processing_timestamp: row.enriched_at || row.created_at || new Date().toISOString(),
+        lead_score: rawMeta.lead_score || (row.email && row.phone ? 85 : 55),
+        distress_signals: Array.isArray(rawMeta.distress_signals) ? rawMeta.distress_signals : [],
+        dnc_status: row.dnc_status || 'pending',
+        enrichment_provider: row.enrichment_provider || '',
+      },
+    };
+  });
+}
+
+/**
  * Push extracted records to either `remp_extracted_records` or `scraped_leads` in chunks of 100 rows.
  */
 export async function pushRecordsToSupabase(

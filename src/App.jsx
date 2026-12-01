@@ -342,6 +342,16 @@ export default function App() {
 
         <CompletedLeadsPanel
           completedRecords={completedLeads}
+          onLoadSupabaseLeads={(loaded) => {
+            let addedCount = 0;
+            setResults((prev) => {
+              const existingIds = new Set(prev.map((r) => r.meta_data?.lead_uid).filter(Boolean));
+              const netNew = loaded.filter((r) => !existingIds.has(r.meta_data?.lead_uid));
+              addedCount = netNew.length;
+              return netNew.length > 0 ? [...prev, ...netNew] : prev;
+            });
+            return addedCount;
+          }}
           activeIndustryId={industryId}
           activeProfileMode={activeProfile}
           customFields={customFields}

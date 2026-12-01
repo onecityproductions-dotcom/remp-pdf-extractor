@@ -5,17 +5,23 @@ import {
   Database,
   Download,
   Loader2,
+  RefreshCw,
   Search,
   Trash2,
   Trophy,
   X,
 } from 'lucide-react';
 import { INDUSTRIES, getIndustryById } from '../config/industries';
-import { isSupabaseConfigured, pushRecordsToSupabase } from '../lib/supabaseClient';
+import {
+  fetchLeadsFromSupabase,
+  isSupabaseConfigured,
+  pushRecordsToSupabase,
+} from '../lib/supabaseClient';
 import { exportRecordsToCsv } from '../utils/csvExport';
 
 export default function CompletedLeadsPanel({
   completedRecords,
+  onLoadSupabaseLeads,
   activeIndustryId,
   activeProfileMode,
   customFields,
@@ -27,6 +33,7 @@ export default function CompletedLeadsPanel({
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [targetTable, setTargetTable] = useState('remp_extracted_records');
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isLoadingSupabase, setIsLoadingSupabase] = useState(false);
   const [syncStatus, setSyncStatus] = useState(null);
 
   const effectiveIndustryId = selectedIndustryId || activeIndustryId || 'real_estate';
@@ -124,6 +131,28 @@ export default function CompletedLeadsPanel({
     return Array.from(names);
   }, [filteredRecords, customFields]);
 
+  const handleLoadFromSupabase = async () => {
+    setIsLoadingSupabase(true);
+    setSyncStatus(null);
+    try {
+      const loaded = await fetchLeadsFromSupabase(500);
+      if (onLoadSupabaseLeads) {
+        const added = onLoadSupabaseLeads(loaded);
+        setSyncStatus({
+          type: 'success',
+          message: `Loaded ${added} lead${added === 1 ? '' : 's'} from Supabase (auto-routed to Sections 3 & 5).`,
+        });
+      }
+    } catch (err) {
+      setSyncStatus({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to load leads from Supabase.',
+      });
+    } finally {
+      setIsLoadingSupabase(false);
+    }
+  };
+
   const handlePushToSupabase = async () => {
     setIsSyncing(true);
     setSyncStatus(null);
@@ -174,6 +203,21 @@ export default function CompletedLeadsPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={!isSupabaseConfigured || isLoadingSupabase}
+            onClick={handleLoadFromSupabase}
+            title="Pull 8:00 AM auto-fed & enriched leads from Supabase scraped_leads"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isLoadingSupabase ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5 text-emerald-600" />
+            )}
+            Load 8AM Leads
+          </button>
+
           {completedRecords.length > 0 && (
             <button
               type="button"
