@@ -13,6 +13,26 @@ function asString(value) {
 }
 
 function mapFeedRecord(row, feed) {
+  // Handle FDIC BankFind shape ({ data: { NAME, ADDRESS, CITY, STALP, ZIP, WEBADDR } })
+  if (row?.data && row.data.NAME && row.data.ADDRESS) {
+    const d = row.data;
+    return {
+      full_name: asString(d.NAME),
+      email: null,
+      phone: null,
+      street_address: asString(d.ADDRESS),
+      city: asString(d.CITY),
+      state: asString(d.STALP) || 'FL',
+      zip_code: asString(d.ZIP).slice(0, 5),
+      entity_name: asString(d.NAME),
+      source_file: feed.label || feed.url,
+      meta_data: {
+        industry_id: feed.industry_id,
+        profile_id: feed.profile_id,
+      },
+    };
+  }
+
   // Handle NPPES NPI Registry shape ({ number, basic, addresses })
   if (row?.basic && Array.isArray(row?.addresses)) {
     const basic = row.basic;
@@ -62,7 +82,7 @@ function mapFeedRecord(row, feed) {
     full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname', 'dbaname', 'nadname1', 'contactname', 'prezname']),
     email: getAny(['email', 'emailaddress', 'contactemail', 'prezemail']) || null,
     phone: getAny(['phone', 'phonenumber', 'telephone', 'mobile', 'contactwork', 'contacthome', 'prezwork']) || null,
-    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'physstreet', 'fulladdr', 'contactaddress', 'prezaddress']),
+    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'physstreet', 'fulladdr', 'contactaddress', 'prezaddress', 'siteaddr']),
     city,
     state: getAny(['state', 'sitestate', 'phystate', 'physstate']) || 'FL',
     zip_code: zip,
@@ -125,6 +145,18 @@ const DEFAULT_TAMPA_POC_FEEDS = [
     industry_id: 'medical',
     profile_id: 'Medical & Dental Practices',
     url: 'https://npiregistry.cms.hhs.gov/api/?version=2.1&city=TAMPA&state=FL&enumeration_type=NPI-2&limit=100',
+  },
+  {
+    label: 'Hillsborough Surplus & REO Properties (BPO & REO Sources)',
+    industry_id: 'real_estate',
+    profile_id: 'BPO & REO Sources',
+    url: 'https://maps.hillsboroughcounty.org/arcgis/rest/services/ExcessSurplusPropViewer/REFS_Surplus_Property_Public/FeatureServer/0/query?where=SITE_ADDR+IS+NOT+NULL&outFields=*&resultRecordCount=50&f=json',
+  },
+  {
+    label: 'Florida FDIC Banks & Lenders (BPO & REO Sources)',
+    industry_id: 'real_estate',
+    profile_id: 'BPO & REO Sources',
+    url: 'https://api.fdic.gov/banks/institutions?filters=STALP%3A%22FL%22%20AND%20ACTIVE%3A1&fields=NAME,ADDRESS,CITY,STALP,ZIP,WEBADDR,ASSET&limit=50&format=json',
   },
 ];
 
@@ -195,11 +227,13 @@ export default async () => {
         const data = await res.json();
         const rows = Array.isArray(data)
           ? data
-          : Array.isArray(data?.results)
-            ? data.results
-            : Array.isArray(data?.features)
-              ? data.features.map((f) => f.attributes || f.properties || f)
-              : [];
+          : Array.isArray(data?.data)
+            ? data.data
+            : Array.isArray(data?.results)
+              ? data.results
+              : Array.isArray(data?.features)
+                ? data.features.map((f) => f.attributes || f.properties || f)
+                : [];
 
         return rows
           .slice(0, 100)

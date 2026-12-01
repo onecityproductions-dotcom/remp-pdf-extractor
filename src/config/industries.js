@@ -54,6 +54,14 @@ export const INDUSTRIES = [
         guidance:
           'Extract the commercial owner/syndicator/broker as target_person, the asset address as associated_property, and management/brokerage firm as professional_affiliation.',
       },
+      {
+        id: 'BPO & REO Sources',
+        label: 'BPO & REO Sources',
+        badge: 'Lenders & Servicers',
+        description: 'Foreclosing lenders, loan servicers, REO asset managers, and probate/default law firms ordering BPOs.',
+        guidance:
+          'Extract the lender representative, asset manager, or plaintiff attorney as target_person, the subject/bank/office address as associated_property, and the servicer/lender/law firm name + role as professional_affiliation.',
+      },
     ],
     quickFields: [
       { name: 'asking_price', description: 'Listing or asking price in USD' },
@@ -62,6 +70,8 @@ export const INDUSTRIES = [
       { name: 'mailing_address', description: 'Owner mailing address if different from property' },
       { name: 'year_built', description: 'Year the property was built' },
       { name: 'auction_date', description: 'Foreclosure or tax deed auction date' },
+      { name: 'servicer_lender', description: 'Mortgage servicer, bank, or foreclosing lender name' },
+      { name: 'foreclosure_firm', description: 'Plaintiff foreclosure or probate law firm' },
     ],
   },
   {

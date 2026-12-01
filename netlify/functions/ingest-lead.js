@@ -81,6 +81,22 @@ async function extractFromRawText(rawText, profile = 'Inbound Lead') {
 }
 
 function mapOpenDataRow(row, sourceUrl) {
+  // Handle FDIC BankFind shape ({ data: { NAME, ADDRESS, CITY, STALP, ZIP, WEBADDR } })
+  if (row?.data && row.data.NAME && row.data.ADDRESS) {
+    const d = row.data;
+    return {
+      full_name: asString(d.NAME),
+      email: null,
+      phone: null,
+      street_address: asString(d.ADDRESS),
+      city: asString(d.CITY),
+      state: asString(d.STALP) || 'FL',
+      zip_code: asString(d.ZIP).slice(0, 5),
+      entity_name: asString(d.NAME),
+      source_file: sourceUrl,
+    };
+  }
+
   // Handle NPPES NPI Registry shape ({ number, basic, addresses })
   if (row?.basic && Array.isArray(row?.addresses)) {
     const basic = row.basic;
@@ -127,10 +143,10 @@ function mapOpenDataRow(row, sourceUrl) {
     full_name: getAny(['fullname', 'ownername', 'owner', 'name', 'applicantname', 'contractor', 'legalname', 'dbaname', 'nadname1', 'contactname', 'prezname']),
     email: getAny(['email', 'emailaddress', 'contactemail', 'prezemail']) || null,
     phone: getAny(['phone', 'phonenumber', 'telephone', 'mobile', 'contactwork', 'contacthome', 'prezwork']) || null,
-    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'physstreet', 'fulladdr', 'contactaddress', 'prezaddress']),
+    street_address: getAny(['streetaddress', 'siteaddress', 'address', 'propertyaddress', 'location', 'phystreet', 'physstreet', 'fulladdr', 'contactaddress', 'prezaddress', 'siteaddr']),
     city,
     state: getAny(['state', 'sitestate', 'phystate', 'physstate']) || 'FL',
-    zip_code: zip || getAny(['physzip']),
+    zip_code: zip || getAny(['physzip', 'sitezip']),
     mailing_address: getAny(['mailingaddress', 'mailaddress', 'nadadd1']),
     mailing_state: getAny(['mailingstate', 'mailstate', 'nadstate']),
     entity_name: getAny(['entityname', 'company', 'llc', 'dbaname', 'legalname', 'occclassdesc', 'organizationname']),
@@ -223,11 +239,13 @@ export default async (req) => {
       const data = await feedRes.json();
       const rows = Array.isArray(data)
         ? data
-        : Array.isArray(data?.results)
-          ? data.results
-          : Array.isArray(data?.features)
-            ? data.features.map((f) => f.attributes || f.properties || f)
-            : [];
+        : Array.isArray(data?.data)
+          ? data.data
+          : Array.isArray(data?.results)
+            ? data.results
+            : Array.isArray(data?.features)
+              ? data.features.map((f) => f.attributes || f.properties || f)
+              : [];
       leads = rows.slice(0, 100).map((r) => mapOpenDataRow(r, asString(body.feedUrl))).filter((l) => l.street_address);
     } else if (body?.rawText) {
       const extracted = await extractFromRawText(asString(body.rawText), asString(body.profile));

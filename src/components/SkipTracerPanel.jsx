@@ -543,6 +543,10 @@ export default function SkipTracerPanel({
           </span>
           {[
             {
+              label: '🏦🏠 Hillsborough Surplus/REO & BPO Properties',
+              url: 'https://maps.hillsboroughcounty.org/arcgis/rest/services/ExcessSurplusPropViewer/REFS_Surplus_Property_Public/FeatureServer/0/query?where=SITE_ADDR+IS+NOT+NULL&outFields=*&resultRecordCount=25&f=json',
+            },
+            {
               label: '🏥💳📣 Tampa Medical & Dental Practices (NPI)',
               url: 'https://npiregistry.cms.hhs.gov/api/?version=2.1&city=TAMPA&state=FL&enumeration_type=NPI-2&limit=25',
             },
