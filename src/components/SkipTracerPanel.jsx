@@ -22,6 +22,7 @@ export default function SkipTracerPanel({
   activeIndustryId = 'real_estate',
   activeProfileId = 'Absentee Homeowner',
 }) {
+  const [traceLimit, setTraceLimit] = useState(25);
   const [isBatchTracing, setIsBatchTracing] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ done: 0, total: 0, hits: 0 });
   const [batchMessage, setBatchMessage] = useState(null);
@@ -62,11 +63,17 @@ export default function SkipTracerPanel({
   }, [records]);
 
   const handleBatchSkipTrace = async () => {
-    const targets = records.filter((r) => {
-      const p = r.extracted_entities?.target_person ?? {};
-      const prop = r.extracted_entities?.associated_property ?? {};
-      return (!p.email || !p.phone) && Boolean(prop.street_address);
-    });
+    const eligible = records
+      .filter((r) => {
+        const p = r.extracted_entities?.target_person ?? {};
+        const prop = r.extracted_entities?.associated_property ?? {};
+        return (!p.email || !p.phone) && Boolean(prop.street_address);
+      })
+      .sort((a, b) => Number(b.meta_data?.lead_score ?? 50) - Number(a.meta_data?.lead_score ?? 50));
+
+    const limitNum = Number(traceLimit);
+    const targets =
+      limitNum > 0 && Number.isFinite(limitNum) ? eligible.slice(0, limitNum) : eligible;
 
     if (targets.length === 0) {
       setBatchMessage({
@@ -290,19 +297,64 @@ export default function SkipTracerPanel({
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={isBatchTracing || traceStats.missing === 0}
-          onClick={handleBatchSkipTrace}
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-4 py-2 text-sm font-bold text-white shadow-md shadow-amber-500/20 transition hover:scale-[1.02] hover:shadow-lg disabled:cursor-not-allowed disabled:from-slate-300 disabled:via-slate-300 disabled:to-slate-300 disabled:shadow-none disabled:hover:scale-100"
-        >
-          {isBatchTracing ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Zap className="h-4 w-4 fill-current" />
-          )}
-          Skip-Trace Missing Leads ({traceStats.missing})
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs">
+            <label htmlFor="skip-trace-limit" className="font-semibold text-amber-900">
+              Top:
+            </label>
+            <input
+              id="skip-trace-limit"
+              type="number"
+              min={1}
+              max={1000}
+              disabled={isBatchTracing}
+              value={traceLimit}
+              onChange={(e) => setTraceLimit(e.target.value)}
+              className="w-16 rounded-lg border border-amber-200 bg-white px-2 py-1 text-center font-bold text-slate-900 focus:border-amber-500 focus:outline-none"
+            />
+            {[10, 25, 30, 50].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                disabled={isBatchTracing}
+                onClick={() => setTraceLimit(preset)}
+                className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold transition ${
+                  Number(traceLimit) === preset
+                    ? 'bg-amber-600 text-white'
+                    : 'bg-white text-amber-800 hover:bg-amber-100'
+                }`}
+              >
+                {preset}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={isBatchTracing}
+              onClick={() => setTraceLimit(traceStats.missing || 100)}
+              className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold transition ${
+                Number(traceLimit) >= traceStats.missing && traceStats.missing > 0
+                  ? 'bg-amber-600 text-white'
+                  : 'bg-white text-amber-800 hover:bg-amber-100'
+              }`}
+            >
+              All
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={isBatchTracing || traceStats.missing === 0}
+            onClick={handleBatchSkipTrace}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-4 py-2 text-sm font-bold text-white shadow-md shadow-amber-500/20 transition hover:scale-[1.02] hover:shadow-lg disabled:cursor-not-allowed disabled:from-slate-300 disabled:via-slate-300 disabled:to-slate-300 disabled:shadow-none disabled:hover:scale-100"
+          >
+            {isBatchTracing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Zap className="h-4 w-4 fill-current" />
+            )}
+            Skip-Trace Top {Math.min(Number(traceLimit) || traceStats.missing, traceStats.missing)} of {traceStats.missing}
+          </button>
+        </div>
       </div>
 
       {/* Live enrichment stats */}
