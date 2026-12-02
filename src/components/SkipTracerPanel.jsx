@@ -24,6 +24,7 @@ export default function SkipTracerPanel({
 }) {
   const [traceLimit, setTraceLimit] = useState(25);
   const [isBatchTracing, setIsBatchTracing] = useState(false);
+  const [isBgRunning, setIsBgRunning] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ done: 0, total: 0, hits: 0 });
   const [batchMessage, setBatchMessage] = useState(null);
 
@@ -147,6 +148,33 @@ export default function SkipTracerPanel({
       type: hits > 0 ? 'success' : 'info',
       text: `Batch skip-trace finished: ${hits} of ${targets.length} leads enriched with non-DNC contact info.`,
     });
+  };
+
+  const handleBackgroundBatch = async () => {
+    setIsBgRunning(true);
+    setBatchMessage(null);
+    try {
+      const limitNum = Math.max(1, Math.min(500, Number(traceLimit) || 50));
+      const res = await fetch('/.netlify/functions/batch-enrich-background', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit: limitNum }),
+      });
+      if (!res.ok && res.status !== 202) {
+        throw new Error(`Background job failed (${res.status})`);
+      }
+      setBatchMessage({
+        type: 'success',
+        text: `Background 15-min skip-trace job started for up to ${limitNum} pending Supabase leads (non-person/gov rows auto-skipped). Click "Load 8AM Leads" in Section 5 in ~1–2 minutes to see results!`,
+      });
+    } catch (err) {
+      setBatchMessage({
+        type: 'info',
+        text: err instanceof Error ? err.message : 'Could not start background batch.',
+      });
+    } finally {
+      setIsBgRunning(false);
+    }
   };
 
   const handleManualTrace = async (e) => {
@@ -353,6 +381,17 @@ export default function SkipTracerPanel({
               <Zap className="h-4 w-4 fill-current" />
             )}
             Skip-Trace Top {Math.min(Number(traceLimit) || traceStats.missing, traceStats.missing)} of {traceStats.missing}
+          </button>
+
+          <button
+            type="button"
+            disabled={isBgRunning || isBatchTracing}
+            onClick={handleBackgroundBatch}
+            title="Run up to 500 pending Supabase leads in a 15-minute Netlify Background Function"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+          >
+            {isBgRunning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 text-amber-600" />}
+            Run Background (15m)
           </button>
         </div>
       </div>

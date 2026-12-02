@@ -95,3 +95,41 @@ create policy "Allow anon access for scraped_leads"
 --   Events: INSERT
 --   URL: https://remp-pdf-extractor.netlify.app/.netlify/functions/enrich-lead
 --   Optional Header: x-webhook-secret: <your SUPABASE_WEBHOOK_SECRET>
+
+-- 3. Exported / Sold Tracking Columns
+alter table public.scraped_leads
+  add column if not exists exported_at timestamptz,
+  add column if not exists sold_to text not null default '',
+  add column if not exists sold_at timestamptz;
+
+alter table public.remp_extracted_records
+  add column if not exists exported_at timestamptz,
+  add column if not exists sold_to text not null default '',
+  add column if not exists sold_at timestamptz;
+
+-- 4. Hillsborough County Sales Comps Table (for REMP BPO Worksheet)
+create table if not exists public.hcpa_sales_comps (
+  id uuid primary key default gen_random_uuid(),
+  folio text not null default '',
+  street_address text not null,
+  city text not null default 'Tampa',
+  zip_code text not null default '',
+  sale_date text not null default '',
+  sale_amount numeric not null default 0,
+  sqft integer not null default 0,
+  year_built integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_hcpa_sales_comps_zip
+  on public.hcpa_sales_comps (zip_code);
+
+alter table public.hcpa_sales_comps enable row level security;
+
+drop policy if exists "Allow anon access for hcpa_sales_comps" on public.hcpa_sales_comps;
+create policy "Allow anon access for hcpa_sales_comps"
+  on public.hcpa_sales_comps
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);

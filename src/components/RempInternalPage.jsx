@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import Papa from 'papaparse';
 import {
   Building2,
   Check,
@@ -16,11 +17,13 @@ import {
   Search,
   Sparkles,
   Target,
+  Upload,
   X,
   Zap,
 } from 'lucide-react';
 import {
   fetchLeadsFromSupabase,
+  importHcpaCompsToSupabase,
   isSupabaseConfigured,
   pushRecordsToSupabase,
 } from '../lib/supabaseClient';
@@ -57,8 +60,18 @@ export default function RempInternalPage({
   });
 
   // BPO Worksheet modal & Pitch modal
+  const compsInputRef = useRef(null);
+  const [isImportingComps, setIsImportingComps] = useState(false);
   const [bpoLoadingUid, setBpoLoadingUid] = useState(null);
   const [bpoWorksheet, setBpoWorksheet] = useState(null);
+  const [bpoValuations, setBpoValuations] = useState({
+    asIs: '',
+    arv: '',
+    repairs: '',
+    list30: '',
+    list90: '',
+    notes: '',
+  });
   const [pitchModal, setPitchModal] = useState(null);
   const [copiedPitch, setCopiedPitch] = useState(false);
 
@@ -324,6 +337,7 @@ export default function RempInternalPage({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'BPO worksheet lookup failed.');
+      setBpoValuations({ asIs: '', arv: '', repairs: '', list30: '', list90: '', notes: '' });
       setBpoWorksheet({ record, data });
     } catch (err) {
       setStatusBanner({
@@ -351,6 +365,48 @@ export default function RempInternalPage({
       text,
     });
     setCopiedPitch(false);
+  };
+
+  const handleImportHcpaComps = async (file) => {
+    if (!file) return;
+    setIsImportingComps(true);
+    setStatusBanner(null);
+    try {
+      const text = await file.text();
+      const parsed = Papa.parse(text, { header: true, skipEmptyLines: true });
+      const rows = (parsed.data || [])
+        .slice(0, 2000)
+        .map((r) => {
+          const street = String(r.SITE_ADDR || r.ADDRESS || r.STREET_ADDRESS || r.PropertyAddress || '').trim();
+          const zip = String(r.SITE_ZIP || r.ZIP || r.ZIP_CODE || '').trim().slice(0, 5);
+          const amt = Number(String(r.SALE_AMT || r.PRICE || r.S_AMT || '0').replace(/[^0-9.]/g, '')) || 0;
+          if (!street || amt <= 0) return null;
+          return {
+            folio: String(r.FOLIO || r.PARCEL_NO || '').trim(),
+            street_address: street,
+            city: String(r.SITE_CITY || r.CITY || 'Tampa').trim(),
+            zip_code: zip,
+            sale_date: String(r.SALE_DATE || r.S_DATE || r.SALE_YEAR || '').trim(),
+            sale_amount: amt,
+            sqft: Number(String(r.SQ_FT || r.HEAT_AR || r.SF_TOTAL || '0').replace(/[^0-9]/g, '')) || 0,
+            year_built: Number(String(r.YEAR_BUILT || r.ACT_BLT || '0').replace(/[^0-9]/g, '')) || 0,
+          };
+        })
+        .filter(Boolean);
+
+      const inserted = await importHcpaCompsToSupabase(rows);
+      setStatusBanner({
+        type: 'success',
+        message: `Imported ${inserted} Hillsborough sales comps into Supabase for BPO Worksheets!`,
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to import HCPA comps CSV.',
+      });
+    } finally {
+      setIsImportingComps(false);
+    }
   };
 
   const handlePushRempSupabase = async () => {
@@ -507,6 +563,27 @@ export default function RempInternalPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={compsInputRef}
+              type="file"
+              accept=".csv"
+              className="hidden"
+              onChange={(e) => {
+                handleImportHcpaComps(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              disabled={!isSupabaseConfigured || isImportingComps}
+              onClick={() => compsInputRef.current?.click()}
+              title="Upload Hillsborough allsales CSV from downloads.hcpafl.org to power Hillsborough BPO comps"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+            >
+              {isImportingComps ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+              Import HCPA Comps CSV
+            </button>
+
             <button
               type="button"
               disabled={!isSupabaseConfigured || isLoadingSupabase}
@@ -795,11 +872,14 @@ export default function RempInternalPage({
           <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-indigo-200 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-start justify-between border-b border-slate-200 pb-3">
               <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                  Real Estate Management Partners (REMP) • Licensed FL Brokerage
+                </div>
                 <h3 className="text-base font-extrabold text-slate-900">
-                  REMP BPO Property &amp; Comp Worksheet
+                  Broker Price Opinion (BPO) &amp; Comp Worksheet
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Subject: {bpoWorksheet.data.subject?.street_address} {bpoWorksheet.data.subject?.zip_code}
+                  Subject: {bpoWorksheet.data.subject?.street_address} {bpoWorksheet.data.subject?.zip_code} • Comps Source: {bpoWorksheet.data.comps_source || 'County GIS'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -889,8 +969,59 @@ export default function RempInternalPage({
                   </tbody>
                 </table>
               ) : (
-                <p className="text-slate-500">No nearby county sales returned for this ZIP in Pasco GIS (use MLS for Hillsborough comps).</p>
+                <p className="text-slate-500">No nearby county sales returned for this ZIP (click Import HCPA Comps CSV on /remp for Hillsborough sales comps).</p>
               )}
+            </div>
+
+            {/* Editable Broker Valuation Summary (Printable) */}
+            <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 text-xs">
+              <div className="mb-2 font-bold uppercase text-indigo-900">
+                REMP Broker Opinion of Value &amp; Pricing Strategy
+              </div>
+              <div className="grid gap-2 sm:grid-cols-5">
+                <input
+                  type="text"
+                  value={bpoValuations.asIs}
+                  onChange={(e) => setBpoValuations((v) => ({ ...v, asIs: e.target.value }))}
+                  placeholder="As-Is Value ($)"
+                  className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                />
+                <input
+                  type="text"
+                  value={bpoValuations.arv}
+                  onChange={(e) => setBpoValuations((v) => ({ ...v, arv: e.target.value }))}
+                  placeholder="Repaired ARV ($)"
+                  className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                />
+                <input
+                  type="text"
+                  value={bpoValuations.repairs}
+                  onChange={(e) => setBpoValuations((v) => ({ ...v, repairs: e.target.value }))}
+                  placeholder="Est. Repairs ($)"
+                  className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                />
+                <input
+                  type="text"
+                  value={bpoValuations.list30}
+                  onChange={(e) => setBpoValuations((v) => ({ ...v, list30: e.target.value }))}
+                  placeholder="30-Day Quick Sale ($)"
+                  className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                />
+                <input
+                  type="text"
+                  value={bpoValuations.list90}
+                  onChange={(e) => setBpoValuations((v) => ({ ...v, list90: e.target.value }))}
+                  placeholder="90-Day Market List ($)"
+                  className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                />
+              </div>
+              <textarea
+                rows={2}
+                value={bpoValuations.notes}
+                onChange={(e) => setBpoValuations((v) => ({ ...v, notes: e.target.value }))}
+                placeholder="Condition / neighborhood notes for lender or asset manager..."
+                className="mt-2 w-full rounded-lg border border-indigo-200 bg-white p-2 text-xs text-slate-900"
+              />
             </div>
           </div>
         </div>

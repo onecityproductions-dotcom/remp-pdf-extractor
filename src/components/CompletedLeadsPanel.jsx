@@ -7,6 +7,7 @@ import {
   Loader2,
   RefreshCw,
   Search,
+  Send,
   Trash2,
   Trophy,
   X,
@@ -15,12 +16,14 @@ import { INDUSTRIES, getIndustryById } from '../config/industries';
 import {
   fetchLeadsFromSupabase,
   isSupabaseConfigured,
+  markSupabaseLeadsExported,
   pushRecordsToSupabase,
 } from '../lib/supabaseClient';
 import { exportRecordsToCsv } from '../utils/csvExport';
 
 export default function CompletedLeadsPanel({
   completedRecords,
+  setAllRecords,
   onLoadSupabaseLeads,
   activeIndustryId,
   activeProfileMode,
@@ -31,11 +34,19 @@ export default function CompletedLeadsPanel({
   const [selectedProfileId, setSelectedProfileId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('score_desc');
+  const [hideSold, setHideSold] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [targetTable, setTargetTable] = useState('remp_extracted_records');
   const [isSyncing, setIsSyncing] = useState(false);
   const [isLoadingSupabase, setIsLoadingSupabase] = useState(false);
   const [syncStatus, setSyncStatus] = useState(null);
+
+  // CRM Webhook Destination state
+  const [buyerName, setBuyerName] = useState(() => localStorage.getItem('remp_crm_buyer') || '');
+  const [crmWebhookUrl, setCrmWebhookUrl] = useState(
+    () => localStorage.getItem('remp_crm_webhook') || ''
+  );
+  const [isDeliveringCrm, setIsDeliveringCrm] = useState(false);
 
   const effectiveIndustryId = selectedIndustryId || activeIndustryId || 'real_estate';
   const currentIndustry = getIndustryById(effectiveIndustryId);
@@ -94,32 +105,35 @@ export default function CompletedLeadsPanel({
 
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = !q
-      ? tabRecords
-      : tabRecords.filter((record) => {
-          const person = record.extracted_entities?.target_person ?? {};
-          const prop = record.extracted_entities?.associated_property ?? {};
-          const aff = record.extracted_entities?.professional_affiliation ?? {};
-          const custom = record.extracted_entities?.custom_fields ?? {};
+    let list = hideSold
+      ? tabRecords.filter((r) => !r.meta_data?.sold_to && !r.meta_data?.exported_at)
+      : tabRecords;
+    if (q) {
+      list = list.filter((record) => {
+        const person = record.extracted_entities?.target_person ?? {};
+        const prop = record.extracted_entities?.associated_property ?? {};
+        const aff = record.extracted_entities?.professional_affiliation ?? {};
+        const custom = record.extracted_entities?.custom_fields ?? {};
 
-          return [
-            record.document_type,
-            person.full_name,
-            person.email,
-            person.phone,
-            prop.street_address,
-            prop.city,
-            prop.state,
-            prop.zip_code,
-            aff.brokerage_or_entity,
-            aff.role,
-            record.meta_data?.source_file,
-            ...Object.values(custom),
-          ]
-            .join(' ')
-            .toLowerCase()
-            .includes(q);
-        });
+        return [
+          record.document_type,
+          person.full_name,
+          person.email,
+          person.phone,
+          prop.street_address,
+          prop.city,
+          prop.state,
+          prop.zip_code,
+          aff.brokerage_or_entity,
+          aff.role,
+          record.meta_data?.source_file,
+          ...Object.values(custom),
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(q);
+      });
+    }
 
     if (sortOrder === 'default') return list;
     return [...list].sort((a, b) => {
@@ -127,7 +141,7 @@ export default function CompletedLeadsPanel({
       const sb = Number(b.meta_data?.lead_score ?? 50);
       return sortOrder === 'score_desc' ? sb - sa : sa - sb;
     });
-  }, [tabRecords, searchQuery, sortOrder]);
+  }, [tabRecords, searchQuery, sortOrder, hideSold]);
 
   const customFieldNames = useMemo(() => {
     const names = new Set(customFields.map((f) => f.name));
@@ -159,6 +173,81 @@ export default function CompletedLeadsPanel({
       });
     } finally {
       setIsLoadingSupabase(false);
+    }
+  };
+
+  const handleExportTabCsv = async () => {
+    exportRecordsToCsv(filteredRecords, customFieldNames);
+    const supabaseIds = filteredRecords
+      .filter((r) => r.meta_data?.from_supabase && r.meta_data?.lead_uid)
+      .map((r) => r.meta_data.lead_uid);
+    const now = new Date().toISOString();
+    if (setAllRecords) {
+      const uidSet = new Set(filteredRecords.map((r) => r.meta_data?.lead_uid));
+      setAllRecords((prev) =>
+        prev.map((item) =>
+          uidSet.has(item.meta_data?.lead_uid)
+            ? { ...item, meta_data: { ...item.meta_data, exported_at: now } }
+            : item
+        )
+      );
+    }
+    if (supabaseIds.length > 0) {
+      await markSupabaseLeadsExported(supabaseIds).catch(() => {});
+    }
+  };
+
+  const handleDeliverToCrm = async () => {
+    if (!crmWebhookUrl.trim() || filteredRecords.length === 0) return;
+    localStorage.setItem('remp_crm_buyer', buyerName.trim());
+    localStorage.setItem('remp_crm_webhook', crmWebhookUrl.trim());
+    setIsDeliveringCrm(true);
+    setSyncStatus(null);
+    try {
+      const res = await fetch('/.netlify/functions/deliver-to-crm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          webhookUrl: crmWebhookUrl.trim(),
+          buyerName: buyerName.trim() || 'CRM Buyer',
+          leads: filteredRecords,
+          markAsSold: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'CRM delivery failed.');
+
+      const now = new Date().toISOString();
+      const uidSet = new Set(filteredRecords.map((r) => r.meta_data?.lead_uid));
+      if (setAllRecords) {
+        setAllRecords((prev) =>
+          prev.map((item) =>
+            uidSet.has(item.meta_data?.lead_uid)
+              ? {
+                  ...item,
+                  meta_data: {
+                    ...item.meta_data,
+                    sold_to: buyerName.trim() || 'CRM Buyer',
+                    sold_at: now,
+                    exported_at: now,
+                  },
+                }
+              : item
+          )
+        );
+      }
+
+      setSyncStatus({
+        type: 'success',
+        message: `Delivered ${data.delivered} lead(s) to ${data.buyer} webhook & marked as Sold!`,
+      });
+    } catch (err) {
+      setSyncStatus({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'CRM delivery failed.',
+      });
+    } finally {
+      setIsDeliveringCrm(false);
     }
   };
 
@@ -241,7 +330,7 @@ export default function CompletedLeadsPanel({
           <button
             type="button"
             disabled={filteredRecords.length === 0}
-            onClick={() => exportRecordsToCsv(filteredRecords, customFieldNames)}
+            onClick={handleExportTabCsv}
             className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-sm font-semibold text-indigo-800 shadow-xs transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
           >
             <Download className="h-4 w-4" />
@@ -370,6 +459,42 @@ export default function CompletedLeadsPanel({
         </div>
       )}
 
+      {/* CRM Destinations & Sold Tracking Bar */}
+      <div className="mb-4 flex flex-col gap-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 sm:flex-row sm:items-center">
+        <input
+          type="text"
+          value={buyerName}
+          onChange={(e) => setBuyerName(e.target.value)}
+          placeholder="Buyer Name (e.g. Tampa DSCR Lender)"
+          className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none sm:w-52"
+        />
+        <input
+          type="url"
+          value={crmWebhookUrl}
+          onChange={(e) => setCrmWebhookUrl(e.target.value)}
+          placeholder="GoHighLevel / HubSpot / Zapier Webhook URL..."
+          className="flex-1 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+        />
+        <button
+          type="button"
+          disabled={!crmWebhookUrl.trim() || filteredRecords.length === 0 || isDeliveringCrm}
+          onClick={handleDeliverToCrm}
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+        >
+          {isDeliveringCrm ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+          Push Tab to CRM
+        </button>
+        <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-700">
+          <input
+            type="checkbox"
+            checked={hideSold}
+            onChange={(e) => setHideSold(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600"
+          />
+          <span>Hide Sold/Exported</span>
+        </label>
+      </div>
+
       {/* Search & Sort within active tab */}
       <div className="mb-4 flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
@@ -440,9 +565,20 @@ export default function CompletedLeadsPanel({
                     className="transition hover:bg-emerald-50/40"
                   >
                     <td className="px-3 py-2.5">
-                      <span className="inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                        {score}/100
-                      </span>
+                      <div className="flex flex-col gap-1">
+                        <span className="inline-flex w-fit rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                          {score}/100
+                        </span>
+                        {record.meta_data?.sold_to ? (
+                          <span className="inline-flex w-fit rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                            Sold: {record.meta_data.sold_to}
+                          </span>
+                        ) : record.meta_data?.exported_at ? (
+                          <span className="inline-flex w-fit rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                            Exported
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 font-semibold text-slate-900">
                       {person.full_name || <span className="text-slate-300">—</span>}

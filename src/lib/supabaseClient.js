@@ -105,9 +105,47 @@ export async function fetchLeadsFromSupabase(limit = 2000) {
         distress_signals: Array.isArray(rawMeta.distress_signals) ? rawMeta.distress_signals : [],
         dnc_status: row.dnc_status || 'pending',
         enrichment_provider: row.enrichment_provider || '',
+        exported_at: row.exported_at || null,
+        sold_to: row.sold_to || '',
+        sold_at: row.sold_at || null,
       },
     };
   });
+}
+
+/**
+ * Mark leads in Supabase `scraped_leads` as exported (or sold) so you never double-sell.
+ */
+export async function markSupabaseLeadsExported(leadIds, soldTo = '') {
+  if (!supabase || !Array.isArray(leadIds) || leadIds.length === 0) return 0;
+  const now = new Date().toISOString();
+  const payload = soldTo
+    ? { exported_at: now, sold_to: soldTo, sold_at: now, campaign_status: 'sold' }
+    : { exported_at: now };
+
+  const CHUNK = 100;
+  for (let i = 0; i < leadIds.length; i += CHUNK) {
+    await supabase.from('scraped_leads').update(payload).in('id', leadIds.slice(i, i + CHUNK));
+  }
+  return leadIds.length;
+}
+
+/**
+ * Bulk-insert Hillsborough County sales comps (from downloads.hcpafl.org CSV) into `hcpa_sales_comps`.
+ */
+export async function importHcpaCompsToSupabase(rows) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  if (!Array.isArray(rows) || rows.length === 0) return 0;
+
+  const CHUNK = 200;
+  let inserted = 0;
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const chunk = rows.slice(i, i + CHUNK);
+    const { error } = await supabase.from('hcpa_sales_comps').insert(chunk);
+    if (error) throw new Error(`HCPA comps import failed: ${error.message}`);
+    inserted += chunk.length;
+  }
+  return inserted;
 }
 
 /**

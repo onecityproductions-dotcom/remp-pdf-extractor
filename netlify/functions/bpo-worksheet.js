@@ -1,3 +1,12 @@
+import { createClient } from '@supabase/supabase-js';
+
+function getEnv(name) {
+  if (typeof Netlify !== 'undefined' && Netlify.env && typeof Netlify.env.get === 'function') {
+    return Netlify.env.get(name);
+  }
+  return process.env[name];
+}
+
 function asString(value) {
   if (value === null || value === undefined) return '';
   return String(value).trim();
@@ -5,6 +14,17 @@ function asString(value) {
 
 function sanitizeSqlLike(value) {
   return asString(value).replace(/'/g, "''").replace(/[%_]/g, '').toUpperCase();
+}
+
+function getSupabaseClient() {
+  const url = getEnv('SUPABASE_URL') || getEnv('VITE_SUPABASE_URL');
+  const key =
+    getEnv('SUPABASE_SECRET_KEY') ||
+    getEnv('SUPABASE_SERVICE_ROLE_KEY') ||
+    getEnv('SUPABASE_PUBLISHABLE_KEY') ||
+    getEnv('VITE_SUPABASE_ANON_KEY');
+  if (!url || !key) return null;
+  return createClient(url, key);
 }
 
 async function queryArcGis(url) {
@@ -18,6 +38,35 @@ async function queryArcGis(url) {
     return Array.isArray(data?.features) ? data.features.map((f) => f.attributes || {}) : [];
   } catch {
     clearTimeout(timer);
+    return [];
+  }
+}
+
+async function querySupabaseHcpaComps(zipCode) {
+  if (!zipCode) return [];
+  const supabase = getSupabaseClient();
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from('hcpa_sales_comps')
+      .select('street_address,city,zip_code,sale_date,sale_amount,sqft,year_built')
+      .eq('zip_code', zipCode)
+      .gt('sale_amount', 50000)
+      .order('sale_date', { ascending: false })
+      .limit(8);
+
+    if (error || !data) return [];
+    return data.map((row) => ({
+      PHYS_STREET: row.street_address,
+      PHYS_CITY: row.city || 'Tampa',
+      SALE_YEAR: row.sale_date,
+      SALE_AMT: row.sale_amount,
+      VAL_APPR: row.sqft ? `${row.sqft} sqft` : '—',
+      VAL_ACRES: row.year_built || '—',
+      SOURCE: 'HCPA Sales',
+    }));
+  } catch {
     return [];
   }
 }
@@ -36,7 +85,6 @@ export default async (req) => {
       return Response.json({ error: 'street_address is required.' }, { status: 400 });
     }
 
-    // Use street number + first street word for resilient LIKE matching across county formats
     const tokens = sanitizeSqlLike(streetAddress).split(/\s+/).filter(Boolean);
     const searchPrefix = tokens.slice(0, 2).join(' ');
 
@@ -58,12 +106,15 @@ export default async (req) => {
         )}&outFields=ParcelID,PHYS_STREET,PHYS_CITY,PHYS_ZIP,VAL_APPR,SALE_YEAR,SALE_AMT,VAL_ACRES&orderByFields=SALE_YEAR DESC&resultRecordCount=6&f=json`
       : null;
 
-    const [hcParcels, hcPermits, pascoParcels, pascoComps] = await Promise.all([
+    const [hcParcels, hcPermits, pascoParcels, pascoComps, hcpaComps] = await Promise.all([
       queryArcGis(hillsboroughParcelUrl),
       queryArcGis(hillsboroughPermitsUrl),
       queryArcGis(pascoParcelUrl),
       pascoCompsUrl ? queryArcGis(pascoCompsUrl) : Promise.resolve([]),
+      querySupabaseHcpaComps(zipCode),
     ]);
+
+    const nearbySales = pascoComps.length > 0 ? pascoComps : hcpaComps;
 
     return Response.json({
       subject: {
@@ -73,7 +124,8 @@ export default async (req) => {
       hillsborough_parcel: hcParcels[0] || null,
       hillsborough_permits: hcPermits,
       pasco_parcel: pascoParcels[0] || null,
-      nearby_county_sales: pascoComps,
+      nearby_county_sales: nearbySales,
+      comps_source: pascoComps.length > 0 ? 'Pasco GIS' : hcpaComps.length > 0 ? 'HCPA Sales Table' : 'None',
       generated_at: new Date().toISOString(),
     });
   } catch (err) {

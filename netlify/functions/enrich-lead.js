@@ -19,6 +19,13 @@ function isBusinessEntity(name) {
   );
 }
 
+function isGovernmentOrNonPerson(name) {
+  if (!name) return false;
+  return /\b(county|city of|state of|school board|dept of|department of|water management|authority|district|municipality|church|diocese|cemetery|united states|usa|fdic|hud|fannie mae|freddie mac)\b/i.test(
+    name
+  );
+}
+
 /**
  * Attempt to resolve a Florida LLC/Corp's Registered Agent or Officer name from Sunbiz.
  * Gracefully returns null if Sunbiz is unreachable, times out, or returns no match.
@@ -313,6 +320,31 @@ export default async (req) => {
         { error: 'street_address is required for skip-trace enrichment.' },
         { status: 400 }
       );
+    }
+
+    if (isGovernmentOrNonPerson(fullName)) {
+      if (leadId) {
+        const supabase = getSupabaseAdmin();
+        await supabase
+          .from(targetTable)
+          .update({
+            enrichment_status: 'skipped_government',
+            campaign_status: 'skipped_non_person',
+            enriched_at: new Date().toISOString(),
+          })
+          .eq('id', leadId);
+      }
+      return Response.json({
+        id: leadId || null,
+        table: targetTable,
+        provider: 'pre_filter',
+        email: '',
+        phone: '',
+        dnc_status: 'none',
+        enrichment_status: 'skipped_government',
+        campaign_status: 'skipped_non_person',
+        notes: [`Skipped government/non-person entity "${fullName}" to save skip-trace credits.`],
+      });
     }
 
     const notes = [];

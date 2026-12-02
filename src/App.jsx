@@ -466,6 +466,7 @@ export default function App() {
 
             <CompletedLeadsPanel
               completedRecords={completedLeads}
+              setAllRecords={setResults}
               onLoadSupabaseLeads={handleMergeSupabaseLeads}
               activeIndustryId={industryId}
               activeProfileMode={activeProfile}
