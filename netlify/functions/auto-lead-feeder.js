@@ -158,6 +158,24 @@ const DEFAULT_TAMPA_POC_FEEDS = [
     profile_id: 'BPO & REO Sources',
     url: 'https://api.fdic.gov/banks/institutions?filters=STALP%3A%22FL%22%20AND%20ACTIVE%3A1&fields=NAME,ADDRESS,CITY,STALP,ZIP,WEBADDR,ASSET&limit=50&format=json',
   },
+  {
+    label: 'Pasco 2025-2026 New Movers (Verizon Consumer Cell & 5G Home)',
+    industry_id: 'telecom',
+    profile_id: 'New Mover Fiber Leads',
+    url: "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=SALE_YEAR%3E%3D2025+AND+SALE_AMT%3E100000+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=100&f=json",
+  },
+  {
+    label: 'Hillsborough Finaled Residential Builds (Verizon Consumer Internet & Cell)',
+    industry_id: 'telecom',
+    profile_id: 'Consumer Wireless / Home Internet',
+    url: "https://maps.hillsboroughcounty.org/arcgis/rest/services/PermitsPlus/ResidentialCommericalIssuedPermitsCertOccMapService/FeatureServer/0/query?where=PERMIT_TYPE%3D'Residential'+AND+STATUS_1%3D'FINAL'&outFields=*&orderByFields=Issued+DESC&resultRecordCount=100&f=json",
+  },
+  {
+    label: 'Tampa Multi-Unit Fleets 3+ Trucks (Verizon Business Wireless & Connect)',
+    industry_id: 'telecom',
+    profile_id: 'Commercial Wireless & Fiber',
+    url: "https://data.transportation.gov/resource/az4n-8mr2.json?phy_city=TAMPA&$where=status_code='A'%20AND%20power_units%3E%3D3&$limit=100",
+  },
 ];
 
 const WEEKLY_EXPANSION_CITIES = [

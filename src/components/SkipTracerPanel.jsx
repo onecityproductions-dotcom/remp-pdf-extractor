@@ -634,6 +634,18 @@ export default function SkipTracerPanel({
           </span>
           {[
             {
+              label: '📱 Verizon B2C: Pasco 2025+ New Movers',
+              url: "https://mapping.pascopa.com/arcgis/rest/services/Parcels/MapServer/3/query?where=SALE_YEAR%3E%3D2025+AND+SALE_AMT%3E100000+AND+PHYS_STREET%3C%3E'+ '&outFields=*&resultRecordCount=50&f=json",
+            },
+            {
+              label: '📱 Verizon B2C: Hillsborough Finaled Homes',
+              url: "https://maps.hillsboroughcounty.org/arcgis/rest/services/PermitsPlus/ResidentialCommericalIssuedPermitsCertOccMapService/FeatureServer/0/query?where=PERMIT_TYPE%3D'Residential'+AND+STATUS_1%3D'FINAL'&outFields=*&orderByFields=Issued+DESC&resultRecordCount=50&f=json",
+            },
+            {
+              label: '📱 Verizon B2B: Tampa Multi-Truck Fleets (3+)',
+              url: "https://data.transportation.gov/resource/az4n-8mr2.json?phy_city=TAMPA&$where=status_code='A'%20AND%20power_units%3E%3D3&$limit=50",
+            },
+            {
               label: '🏦🏠 Hillsborough Surplus/REO & BPO Properties',
               url: 'https://maps.hillsboroughcounty.org/arcgis/rest/services/ExcessSurplusPropViewer/REFS_Surplus_Property_Public/FeatureServer/0/query?where=SITE_ADDR+IS+NOT+NULL&outFields=*&resultRecordCount=25&f=json',
             },
