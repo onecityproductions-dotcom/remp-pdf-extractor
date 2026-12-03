@@ -10,6 +10,7 @@ import BillAuditPage from './components/BillAuditPage';
 import TelecomDeskPage from './components/TelecomDeskPage';
 import SolarDeskPage from './components/SolarDeskPage';
 import MerchantDeskPage from './components/MerchantDeskPage';
+import VerizonCheckPage from './components/VerizonCheckPage';
 import { getIndustryById } from './config/industries';
 import {
   fetchExistingPropertyAddresses,
@@ -166,6 +167,7 @@ export default function App() {
     if (window.location.pathname.startsWith('/solar')) return 'solar';
     if (window.location.pathname.startsWith('/pos-audit')) return 'pos-audit';
     if (window.location.pathname.startsWith('/merchant')) return 'merchant';
+    if (window.location.pathname.startsWith('/verizon-check')) return 'verizon-check';
     if (window.location.pathname.startsWith('/bill-audit')) return 'bill-audit';
     return 'marketplace';
   });
@@ -178,6 +180,7 @@ export default function App() {
       else if (window.location.pathname.startsWith('/solar')) setActivePage('solar');
       else if (window.location.pathname.startsWith('/pos-audit')) setActivePage('pos-audit');
       else if (window.location.pathname.startsWith('/merchant')) setActivePage('merchant');
+      else if (window.location.pathname.startsWith('/verizon-check')) setActivePage('verizon-check');
       else if (window.location.pathname.startsWith('/bill-audit')) setActivePage('bill-audit');
       else setActivePage('marketplace');
     };
@@ -201,6 +204,8 @@ export default function App() {
           ? '/merchant'
           : page === 'pos-audit'
           ? '/pos-audit'
+          : page === 'verizon-check'
+          ? '/verizon-check'
           : page === 'bill-audit'
           ? '/bill-audit'
           : '/';
@@ -598,6 +603,11 @@ export default function App() {
             setAllRecords={setResults}
             onLoadSupabaseLeads={handleMergeSupabaseLeads}
             onOpenBillAudit={() => navigateTo('bill-audit')}
+            onOpenVerizonCheck={() => navigateTo('verizon-check')}
+          />
+        ) : activePage === 'verizon-check' ? (
+          <VerizonCheckPage
+            onAddOptInLead={(lead) => setResults((prev) => [lead, ...prev])}
           />
         ) : activePage === 'solar' ? (
           <SolarDeskPage

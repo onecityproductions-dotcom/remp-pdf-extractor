@@ -34,12 +34,22 @@ function getStatusBadge(status) {
   );
 }
 
+function isRepReady(rec) {
+  const prop = rec.extracted_entities?.associated_property ?? {};
+  const audit = rec.meta_data?.telecom_audit_data ?? {};
+  const hasAddress = Boolean(prop.street_address);
+  const hasCarrierOrIsp = Boolean(audit.current_carrier || audit.carrier || audit.current_isp);
+  const hasConsent = Boolean(rec.meta_data?.telecom_consent_at);
+  return hasAddress && hasCarrierOrIsp && hasConsent;
+}
+
 export default function TelecomDeskPage({
   telecomRecords,
   pendingCount = 0,
   setAllRecords,
   onLoadSupabaseLeads,
   onOpenBillAudit,
+  onOpenVerizonCheck,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [laneFilter, setLaneFilter] = useState('all');
@@ -253,19 +263,22 @@ export default function TelecomDeskPage({
         Company_Or_Entity: aff.brokerage_or_entity || '',
         Phone: p.phone || '',
         Email: p.email || '',
-        Street_Address: prop.street_address || '',
+        Service_Address: prop.street_address || '',
         City: prop.city || '',
         State: prop.state || '',
         Zip: prop.zip_code || '',
-        Lane_Profile: r.meta_data?.profile_id || '',
+        Trigger_Event: audit.trigger_event || r.meta_data?.profile_id || '',
+        Move_In_Or_Closing_Date: audit.move_in_or_closing_date || '',
+        Current_Wireless_Carrier: audit.current_carrier || audit.carrier || '',
+        Current_ISP: audit.current_isp || '',
+        Line_Count: audit.line_count || audit.lines || '',
+        Contact_Window_Or_Role: audit.contact_window || audit.decision_maker_role || '',
+        Consent_Timestamp: r.meta_data?.telecom_consent_at || '',
+        Rep_Ready: isRepReady(r) ? 'Yes' : 'Needs Opt-In / Fields',
         Telecom_Status: r.meta_data?.telecom_status || 'unpitched',
         Assigned_Rep: r.meta_data?.sold_to || '',
-        Current_Carrier: audit.carrier || '',
-        Line_Count: audit.lines || '',
-        Current_Monthly_Spend: audit.currentMonthly || '',
-        Est_Monthly_Savings: audit.estimatedMonthlySavings || '',
-        Est_ETF_Credit: audit.etfCredit || '',
-        Consent_Timestamp: r.meta_data?.telecom_consent_at || '',
+        Est_Monthly_Savings: audit.estimated_monthly_savings || audit.estimatedMonthlySavings || '',
+        Est_ETF_Credit: audit.etf_credit_eligible || audit.etfCredit || '',
         Source_File: r.meta_data?.source_file || '',
       };
     });
@@ -287,13 +300,17 @@ export default function TelecomDeskPage({
     const aff = record.extracted_entities?.professional_affiliation ?? {};
     const audit = record.meta_data?.telecom_audit_data ?? {};
     const lines = [
-      `Verizon Lead Handoff (${record.meta_data?.profile_id || 'Cell & Internet'})`,
+      `Verizon Lead Handoff (${audit.trigger_event || record.meta_data?.profile_id || 'Cell & Internet'})`,
       `Name: ${p.full_name || 'N/A'}${aff.brokerage_or_entity ? ` (${aff.brokerage_or_entity})` : ''}`,
       `Phone: ${p.phone || 'N/A'} | Email: ${p.email || 'N/A'}`,
-      `Address: ${[prop.street_address, prop.city, prop.state, prop.zip_code].filter(Boolean).join(', ') || 'N/A'}`,
-      audit.carrier
-        ? `Bill Audit: ${audit.carrier} • ${audit.lines || '?'} lines • ~$${audit.estimatedMonthlySavings || '?'}/mo savings • Up to $${audit.etfCredit || '?'}`
+      `Service Address: ${[prop.street_address, prop.city, prop.state, prop.zip_code].filter(Boolean).join(', ') || 'N/A'}`,
+      audit.move_in_or_closing_date ? `Move-In / Closing Date: ${audit.move_in_or_closing_date}` : null,
+      (audit.current_carrier || audit.carrier || audit.current_isp)
+        ? `Current: ${[audit.current_carrier || audit.carrier, audit.current_isp, (audit.line_count || audit.lines) ? `${audit.line_count || audit.lines} lines` : null].filter(Boolean).join(' • ')}`
         : null,
+      record.meta_data?.telecom_consent_at
+        ? `Opt-In Consent: ${record.meta_data.telecom_consent_at}${audit.contact_window ? ` (${audit.contact_window})` : ''}`
+        : `Opt-In Consent: Missing`,
     ]
       .filter(Boolean)
       .join('\n');
@@ -366,6 +383,17 @@ export default function TelecomDeskPage({
               Open /bill-audit
               <ExternalLink className="h-3.5 w-3.5" />
             </button>
+            {onOpenVerizonCheck && (
+              <button
+                type="button"
+                onClick={onOpenVerizonCheck}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700"
+              >
+                <Wifi className="h-4 w-4" />
+                Open /verizon-check
+                <ExternalLink className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -574,13 +602,29 @@ export default function TelecomDeskPage({
                           .join(', ') || '—'}
                       </td>
                       <td className="py-3 pr-4 align-top">
-                        <span className="inline-block rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
-                          {rec.meta_data?.profile_id || 'Cell & Internet'}
-                        </span>
-                        {audit.carrier && (
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="inline-block rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                            {audit.trigger_event || rec.meta_data?.profile_id || 'Cell & Internet'}
+                          </span>
+                          <span
+                            className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              isRepReady(rec)
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {isRepReady(rec) ? 'Rep Ready' : 'Needs Opt-In'}
+                          </span>
+                        </div>
+                        {(audit.current_carrier || audit.carrier || audit.current_isp) && (
                           <div className="mt-1 text-[11px] text-slate-600">
-                            {audit.carrier} • {audit.lines || '?'} lines • ~$
-                            {audit.estimatedMonthlySavings || '?'}/mo
+                            {[
+                              audit.current_carrier || audit.carrier,
+                              audit.current_isp,
+                              (audit.line_count || audit.lines) ? `${audit.line_count || audit.lines} lines` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' • ')}
                           </div>
                         )}
                       </td>
