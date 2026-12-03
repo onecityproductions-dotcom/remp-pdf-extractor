@@ -108,6 +108,17 @@ export async function fetchLeadsFromSupabase(limit = 2000) {
         exported_at: row.exported_at || null,
         sold_to: row.sold_to || '',
         sold_at: row.sold_at || null,
+        eligible_verticals: Array.isArray(row.eligible_verticals)
+          ? row.eligible_verticals
+          : Array.isArray(rawMeta.eligible_verticals)
+          ? rawMeta.eligible_verticals
+          : [],
+        telecom_status: row.telecom_status || rawMeta.telecom_status || 'unpitched',
+        telecom_audit_data:
+          row.telecom_audit_data && Object.keys(row.telecom_audit_data).length > 0
+            ? row.telecom_audit_data
+            : rawMeta.telecom_audit_data || {},
+        telecom_consent_at: row.telecom_consent_at || rawMeta.telecom_consent_at || null,
       },
     };
   });
@@ -126,6 +137,32 @@ export async function markSupabaseLeadsExported(leadIds, soldTo = '') {
   const CHUNK = 100;
   for (let i = 0; i < leadIds.length; i += CHUNK) {
     await supabase.from('scraped_leads').update(payload).in('id', leadIds.slice(i, i + CHUNK));
+  }
+  return leadIds.length;
+}
+
+/**
+ * Update Verizon / Telecom pipeline status and assigned team rep in `scraped_leads`.
+ */
+export async function updateTelecomLeadsInSupabase(leadIds, { telecomStatus, assignedRep } = {}) {
+  if (!supabase || !Array.isArray(leadIds) || leadIds.length === 0) return 0;
+  const payload = {};
+  if (telecomStatus) payload.telecom_status = telecomStatus;
+  if (typeof assignedRep === 'string' && assignedRep.trim()) {
+    payload.sold_to = assignedRep.trim();
+    payload.sold_at = new Date().toISOString();
+  }
+  if (Object.keys(payload).length === 0) return 0;
+
+  const CHUNK = 100;
+  for (let i = 0; i < leadIds.length; i += CHUNK) {
+    const { error } = await supabase
+      .from('scraped_leads')
+      .update(payload)
+      .in('id', leadIds.slice(i, i + CHUNK));
+    if (error) {
+      throw new Error(`Failed to update telecom leads: ${error.message}`);
+    }
   }
   return leadIds.length;
 }

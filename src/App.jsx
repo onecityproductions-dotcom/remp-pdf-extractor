@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, ClipboardList, Database, FileSpreadsheet, Sparkles, Store, Wifi, Zap } from 'lucide-react';
+import { Building2, ClipboardList, Database, FileSpreadsheet, Smartphone, Sparkles, Store, Wifi, Zap } from 'lucide-react';
 import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
@@ -7,6 +7,7 @@ import SkipTracerPanel from './components/SkipTracerPanel';
 import CompletedLeadsPanel from './components/CompletedLeadsPanel';
 import RempInternalPage from './components/RempInternalPage';
 import BillAuditPage from './components/BillAuditPage';
+import TelecomDeskPage from './components/TelecomDeskPage';
 import { getIndustryById } from './config/industries';
 import {
   fetchExistingPropertyAddresses,
@@ -33,6 +34,33 @@ const REMP_INTERNAL_PROFILES = new Set(['Absentee Homeowner', 'BPO & REO Sources
 
 function isRempInternalLead(record) {
   return REMP_INTERNAL_PROFILES.has(record?.meta_data?.profile_id);
+}
+
+const TELECOM_PROFILES = new Set([
+  'Competitor Bill Audit',
+  'Move-In / Residential Fiber & 5G',
+  'B2B Field-Crew & Storefront',
+  'Business Expansion / New LLC',
+  'Commercial Lease / New Tenant',
+]);
+
+function isTelecomLead(record) {
+  const ind = record?.meta_data?.industry_id;
+  const prof = record?.meta_data?.profile_id;
+  const verts = record?.meta_data?.eligible_verticals;
+  return (
+    ind === 'telecom' ||
+    TELECOM_PROFILES.has(prof) ||
+    (Array.isArray(verts) && (verts.includes('verizon_b2b') || verts.includes('verizon_consumer')))
+  );
+}
+
+function isTelecomCollected(record) {
+  return (
+    isLeadComplete(record) ||
+    record?.meta_data?.telecom_status === 'bill_uploaded' ||
+    record?.meta_data?.profile_id === 'Competitor Bill Audit'
+  );
 }
 
 const BPO_SOURCE_PROFILES = new Set(['Pre-Foreclosure / Lis Pendens', 'Probate & Estate Filings']);
@@ -76,6 +104,7 @@ export default function App() {
   const [activePage, setActivePage] = useState(() => {
     if (typeof window === 'undefined') return 'marketplace';
     if (window.location.pathname.startsWith('/remp')) return 'remp';
+    if (window.location.pathname.startsWith('/telecom')) return 'telecom';
     if (window.location.pathname.startsWith('/bill-audit')) return 'bill-audit';
     return 'marketplace';
   });
@@ -83,6 +112,7 @@ export default function App() {
   useEffect(() => {
     const onPop = () => {
       if (window.location.pathname.startsWith('/remp')) setActivePage('remp');
+      else if (window.location.pathname.startsWith('/telecom')) setActivePage('telecom');
       else if (window.location.pathname.startsWith('/bill-audit')) setActivePage('bill-audit');
       else setActivePage('marketplace');
     };
@@ -93,7 +123,14 @@ export default function App() {
   const navigateTo = (page) => {
     setActivePage(page);
     if (typeof window !== 'undefined') {
-      const targetPath = page === 'remp' ? '/remp' : page === 'bill-audit' ? '/bill-audit' : '/';
+      const targetPath =
+        page === 'remp'
+          ? '/remp'
+          : page === 'telecom'
+          ? '/telecom'
+          : page === 'bill-audit'
+          ? '/bill-audit'
+          : '/';
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
       }
@@ -308,8 +345,12 @@ export default function App() {
     ...results.filter((r) => isRempInternalLead(r)),
     ...deriveBpoLeadsFromFilings(marketplaceLeads),
   ];
-  const incompleteLeads = marketplaceLeads.filter((r) => !isLeadComplete(r));
-  const completedLeads = marketplaceLeads.filter((r) => isLeadComplete(r));
+  const telecomCollectedLeads = results.filter((r) => isTelecomLead(r) && isTelecomCollected(r));
+  const telecomPendingCount = results.filter((r) => isTelecomLead(r) && !isTelecomCollected(r)).length;
+  const incompleteLeads = marketplaceLeads.filter(
+    (r) => !isLeadComplete(r) && !(isTelecomLead(r) && isTelecomCollected(r))
+  );
+  const completedLeads = marketplaceLeads.filter((r) => isLeadComplete(r) && !isTelecomLead(r));
 
   const handleMergeSupabaseLeads = (loaded) => {
     let addedCount = 0;
@@ -389,6 +430,18 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => navigateTo('telecom')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                  activePage === 'telecom'
+                    ? 'bg-violet-600 text-white shadow-xs'
+                    : 'text-violet-800 hover:bg-white/70'
+                }`}
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                Telecom Desk ({telecomCollectedLeads.length})
+              </button>
+              <button
+                type="button"
                 onClick={() => navigateTo('bill-audit')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
                   activePage === 'bill-audit'
@@ -430,6 +483,14 @@ export default function App() {
             setAllRecords={setResults}
             onLoadSupabaseLeads={handleMergeSupabaseLeads}
             customFields={customFields}
+          />
+        ) : activePage === 'telecom' ? (
+          <TelecomDeskPage
+            telecomRecords={telecomCollectedLeads}
+            pendingCount={telecomPendingCount}
+            setAllRecords={setResults}
+            onLoadSupabaseLeads={handleMergeSupabaseLeads}
+            onOpenBillAudit={() => navigateTo('bill-audit')}
           />
         ) : activePage === 'bill-audit' ? (
           <BillAuditPage
