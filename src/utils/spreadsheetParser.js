@@ -111,6 +111,12 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     const openMortgage = pickField(row, ['openmortgagebalance', 'loanamount', 'mortgagebalance', 'totalopenloans']);
     const equityPct = pickField(row, ['equitypercent', 'estimatedequitypercent', 'equity']);
     const foreclosureStatus = pickField(row, ['foreclosurestatus', 'preforeclosure', 'auctiondate']);
+    const permitType = pickField(row, ['permittype', 'worktype', 'workdesc', 'description', 'permitdescription']);
+    const permitNumber = pickField(row, ['permitnumber', 'permitno', 'permitid', 'permit']);
+    const utilityProvider = pickField(row, ['utilityprovider', 'utility', 'electriccompany', 'powercompany']);
+    const monthlyElectricBill = pickField(row, ['monthlyelectricbill', 'electricbill', 'monthlybill', 'avgbill']);
+    const roofAge = pickField(row, ['roofageyears', 'roofage', 'roofyear']);
+    const mainPanelAmps = pickField(row, ['mainpanelamps', 'panelamps', 'serviceamps']);
 
     if (!streetAddress && !fullName) continue;
 
@@ -137,12 +143,26 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     if (Number(String(equityPct).replace(/[^0-9.]/g, '')) >= 40) {
       distressSignals.push('high_equity');
     }
+    const permitLower = permitType.toLowerCase();
+    if (permitLower.includes('roof') || permitLower.includes('reroof') || permitLower.includes('shingle')) {
+      distressSignals.push('new_roof_permit');
+    }
+    if (permitLower.includes('pool') || permitLower.includes('ev') || permitLower.includes('200a') || permitLower.includes('panel')) {
+      distressSignals.push('panel_ev_pool');
+    }
+    const parsedBill = Number(String(monthlyElectricBill).replace(/[^0-9.]/g, '')) || 0;
+    if (parsedBill >= 180) {
+      distressSignals.push('high_electric_bill');
+    }
 
     let score = 45;
     if (isOutOfState) score += 25;
     else if (isDifferentMailing) score += 15;
     if (foreclosureStatus) score += 15;
     if (distressSignals.includes('high_equity')) score += 10;
+    if (distressSignals.includes('new_roof_permit')) score += 15;
+    if (distressSignals.includes('panel_ev_pool')) score += 12;
+    if (distressSignals.includes('high_electric_bill')) score += 15;
     if (email) score += 15;
     if (phone) score += 15;
 
@@ -153,6 +173,12 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     if (estimatedValue) customFields.estimated_value = estimatedValue;
     if (openMortgage) customFields.loan_amount = openMortgage;
     if (equityPct) customFields.estimated_equity = equityPct;
+    if (permitType) customFields.permit_type = permitType;
+    if (permitNumber) customFields.permit_number = permitNumber;
+    if (utilityProvider) customFields.utility_provider = utilityProvider;
+    if (monthlyElectricBill) customFields.monthly_electric_bill = monthlyElectricBill;
+    if (roofAge) customFields.roof_age_years = roofAge;
+    if (mainPanelAmps) customFields.main_panel_amps = mainPanelAmps;
 
     records.push({
       document_type: `Spreadsheet (${profile})`,

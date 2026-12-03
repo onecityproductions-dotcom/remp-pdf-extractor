@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   DollarSign,
@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Sun,
   UploadCloud,
   Wifi,
 } from 'lucide-react';
@@ -22,8 +23,12 @@ function parseIntSafe(val) {
   return Number.isFinite(num) ? num : 0;
 }
 
-export default function BillAuditPage({ onAddAuditedLead }) {
-  const [accountType, setAccountType] = useState('business'); // 'business' | 'consumer'
+export default function BillAuditPage({ onAddAuditedLead, initialMode = 'business' }) {
+  const [accountType, setAccountType] = useState(initialMode); // 'business' | 'consumer' | 'solar'
+
+  useEffect(() => {
+    setAccountType(initialMode);
+  }, [initialMode]);
   const [contactName, setContactName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [email, setEmail] = useState('');
@@ -51,21 +56,33 @@ export default function BillAuditPage({ onAddAuditedLead }) {
     setAuditResult(null);
 
     try {
+      const isSolar = accountType === 'solar';
       const formData = new FormData();
-      formData.append('profile', 'Competitor Bill Audit');
+      formData.append('profile', isSolar ? 'High-Bill Electric Audit' : 'Competitor Bill Audit');
       formData.append(
         'profileGuidance',
-        'Extract the billing contact as target_person, service address as associated_property, current carrier + company as professional_affiliation, and extract current_carrier, line_count, monthly_bill, contract_end_date, and internet_speed into custom_fields.'
+        isSolar
+          ? 'Extract the utility account holder as target_person, metered service address as associated_property, electric utility provider as professional_affiliation, and extract utility_provider, monthly_electric_bill, avg_monthly_kwh, and rate_tier into custom_fields.'
+          : 'Extract the billing contact as target_person, service address as associated_property, current carrier + company as professional_affiliation, and extract current_carrier, line_count, monthly_bill, contract_end_date, and internet_speed into custom_fields.'
       );
       formData.append(
         'customFields',
-        JSON.stringify([
-          { name: 'current_carrier', description: 'Current wireless or internet provider (AT&T, T-Mobile, Spectrum, Frontier, etc.)' },
-          { name: 'line_count', description: 'Total number of wireless lines or seats on the bill' },
-          { name: 'monthly_bill', description: 'Total monthly recurring charge in USD' },
-          { name: 'contract_end_date', description: 'Contract or device installment end date if shown' },
-          { name: 'internet_speed', description: 'Internet plan or bandwidth speed if shown' },
-        ])
+        JSON.stringify(
+          isSolar
+            ? [
+                { name: 'utility_provider', description: 'Electric utility provider (TECO, Duke Energy, FPL, etc.)' },
+                { name: 'monthly_electric_bill', description: 'Current or average monthly electric bill in USD' },
+                { name: 'avg_monthly_kwh', description: 'Monthly electricity usage in kWh' },
+                { name: 'rate_tier', description: 'Residential or Commercial electric rate schedule' },
+              ]
+            : [
+                { name: 'current_carrier', description: 'Current wireless or internet provider (AT&T, T-Mobile, Spectrum, Frontier, etc.)' },
+                { name: 'line_count', description: 'Total number of wireless lines or seats on the bill' },
+                { name: 'monthly_bill', description: 'Total monthly recurring charge in USD' },
+                { name: 'contract_end_date', description: 'Contract or device installment end date if shown' },
+                { name: 'internet_speed', description: 'Internet plan or bandwidth speed if shown' },
+              ]
+        )
       );
       formData.append('files', billFile, billFile.name);
 
@@ -93,6 +110,103 @@ export default function BillAuditPage({ onAddAuditedLead }) {
       const finalPhone = phone.trim() || person.phone || '';
       const finalCompany = companyName.trim() || aff.brokerage_or_entity || '';
 
+      const consentTs = new Date().toISOString();
+
+      if (accountType === 'solar') {
+        const utilityProvider = custom.utility_provider || aff.brokerage_or_entity || 'Electric Utility';
+        const monthlyBill = parseMoney(custom.monthly_electric_bill) || 240;
+        const avgKwh = parseIntSafe(custom.avg_monthly_kwh) || Math.round(monthlyBill / 0.15);
+        const recommendedKw = Math.max(4, Math.round((avgKwh / 125) * 10) / 10);
+        const estimatedMonthlySavings = Math.round(monthlyBill * 0.72);
+        const estimatedAnnualSavings = estimatedMonthlySavings * 12;
+        const itcCredit = Math.round(recommendedKw * 2900 * 0.3);
+
+        const solarAuditData = {
+          utility_provider: utilityProvider,
+          monthly_electric_bill: monthlyBill,
+          avg_monthly_kwh: avgKwh,
+          recommended_kw: recommendedKw,
+          itc_credit_30_pct: itcCredit,
+          estimated_monthly_savings: estimatedMonthlySavings,
+          estimated_annual_savings: estimatedAnnualSavings,
+        };
+
+        const enrichedSolarLead = {
+          ...extracted,
+          document_type: 'Solar Electric Bill Audit',
+          extracted_entities: {
+            ...extracted.extracted_entities,
+            target_person: {
+              full_name: finalName,
+              email: finalEmail,
+              phone: finalPhone,
+            },
+            professional_affiliation: {
+              brokerage_or_entity: utilityProvider,
+              role: 'Solar Electric Audit',
+            },
+            custom_fields: {
+              ...custom,
+              utility_provider: utilityProvider,
+              monthly_electric_bill: `$${monthlyBill}`,
+              avg_monthly_kwh: `${avgKwh} kWh`,
+              estimated_system_kw: `${recommendedKw} kW`,
+            },
+          },
+          meta_data: {
+            ...extracted.meta_data,
+            lead_uid: crypto.randomUUID(),
+            industry_id: 'solar',
+            profile_id: 'High-Bill Electric Audit',
+            lead_score: monthlyBill >= 200 ? 98 : 92,
+            distress_signals: ['bill_uploaded', 'high_electric_bill', 'solar_residential'],
+            telecom_status: 'bill_uploaded',
+            telecom_audit_data: solarAuditData,
+            telecom_consent_at: consentTs,
+          },
+        };
+
+        if (supabase) {
+          await supabase.from('scraped_leads').insert({
+            full_name: finalName,
+            email: finalEmail || null,
+            phone: finalPhone || null,
+            street_address: prop.street_address || '',
+            city: prop.city || '',
+            state: prop.state || 'FL',
+            zip_code: prop.zip_code || '',
+            entity_name: utilityProvider,
+            enrichment_status: finalEmail && finalPhone ? 'complete' : 'pending',
+            campaign_status: 'pending',
+            eligible_verticals: ['solar_residential'],
+            telecom_status: 'bill_uploaded',
+            telecom_consent_at: consentTs,
+            telecom_audit_data: solarAuditData,
+            source_file: `Solar Bill Audit: ${billFile.name}`,
+            raw_payload: enrichedSolarLead,
+          });
+        }
+
+        if (onAddAuditedLead) {
+          onAddAuditedLead(enrichedSolarLead);
+        }
+
+        setAuditResult({
+          isSolar: true,
+          lead: enrichedSolarLead,
+          carrier: utilityProvider,
+          lines: recommendedKw,
+          currentMonthly: monthlyBill,
+          avgKwh,
+          estimatedMonthlySavings,
+          estimatedAnnualSavings,
+          etfCredit: itcCredit,
+          internetSpeed: `${avgKwh.toLocaleString()} kWh/mo`,
+          contractEnd: `${recommendedKw} kW System`,
+        });
+        return;
+      }
+
       const lines = Math.max(1, parseIntSafe(custom.line_count) || (accountType === 'business' ? 3 : 2));
       const currentMonthly = parseMoney(custom.monthly_bill);
 
@@ -102,7 +216,6 @@ export default function BillAuditPage({ onAddAuditedLead }) {
       const estimatedMonthlySavings = monthlyLineSavings + bundleDiscount;
       const estimatedAnnualSavings = estimatedMonthlySavings * 12;
       const etfCredit = accountType === 'business' ? Math.min(1500, lines * 250) : Math.min(800, lines * 200);
-      const consentTs = new Date().toISOString();
 
       const enrichedLead = {
         ...extracted,
@@ -209,7 +322,7 @@ export default function BillAuditPage({ onAddAuditedLead }) {
         </div>
 
         {/* Account Type Toggle */}
-        <div className="mb-5 grid grid-cols-2 gap-3">
+        <div className="mb-5 grid gap-3 sm:grid-cols-3">
           <button
             type="button"
             onClick={() => setAccountType('business')}
@@ -219,9 +332,9 @@ export default function BillAuditPage({ onAddAuditedLead }) {
                 : 'border-slate-200 bg-white hover:bg-slate-50'
             }`}
           >
-            <div className="text-sm font-bold text-slate-900">Business Wireless &amp; 5G Internet</div>
+            <div className="text-sm font-bold text-slate-900">Business Wireless &amp; 5G</div>
             <div className="mt-0.5 text-xs text-slate-600">
-              Up to $1,500 ETF credits + $30/mo bundle discount + $15/line switcher savings
+              Up to $1,500 ETF credits + $30/mo bundle discount + $15/line savings
             </div>
           </button>
           <button
@@ -233,9 +346,26 @@ export default function BillAuditPage({ onAddAuditedLead }) {
                 : 'border-slate-200 bg-white hover:bg-slate-50'
             }`}
           >
-            <div className="text-sm font-bold text-slate-900">Consumer / Move-In Cell &amp; Home Internet</div>
+            <div className="text-sm font-bold text-slate-900">Consumer Cell &amp; Home 5G</div>
             <div className="mt-0.5 text-xs text-slate-600">
               Instant address check for 5G Home / Fios + move-in switcher credits
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAccountType('solar')}
+            className={`rounded-2xl border p-4 text-left transition ${
+              accountType === 'solar'
+                ? 'border-amber-500 bg-amber-50/80 ring-2 ring-amber-400/40'
+                : 'border-slate-200 bg-white hover:bg-slate-50'
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+              <Sun className="h-4 w-4 text-amber-500" />
+              Solar Electric Bill Audit
+            </div>
+            <div className="mt-0.5 text-xs text-slate-600">
+              TECO / Duke / FPL offset sizing + 30% Federal ITC tax credit estimate
             </div>
           </button>
         </div>
@@ -352,13 +482,15 @@ export default function BillAuditPage({ onAddAuditedLead }) {
                   ${auditResult.estimatedAnnualSavings.toLocaleString()}/yr
                 </div>
                 <div className="text-xs text-slate-600">
-                  ~${auditResult.estimatedMonthlySavings}/mo ({auditResult.lines} lines + bundle)
+                  ~${auditResult.estimatedMonthlySavings}/mo ({auditResult.isSolar ? `${auditResult.lines} kW solar offset` : `${auditResult.lines} lines + bundle`})
                 </div>
               </div>
               <div className="rounded-xl border border-emerald-200 bg-white p-4">
-                <div className="text-[11px] font-bold uppercase text-slate-500">Switching / ETF Credit</div>
+                <div className="text-[11px] font-bold uppercase text-slate-500">
+                  {auditResult.isSolar ? 'Est. 30% Federal ITC' : 'Switching / ETF Credit'}
+                </div>
                 <div className="mt-1 text-2xl font-extrabold text-indigo-700">
-                  Up to ${auditResult.etfCredit.toLocaleString()}
+                  {auditResult.isSolar ? `$${auditResult.etfCredit.toLocaleString()}` : `Up to $${auditResult.etfCredit.toLocaleString()}`}
                 </div>
                 <div className="text-xs text-slate-600">
                   From {auditResult.carrier}
@@ -370,7 +502,9 @@ export default function BillAuditPage({ onAddAuditedLead }) {
                   {auditResult.currentMonthly > 0 ? `$${auditResult.currentMonthly}/mo` : 'Bill Parsed'}
                 </div>
                 <div className="text-xs text-slate-600">
-                  Speed: {auditResult.internetSpeed} • End: {auditResult.contractEnd}
+                  {auditResult.isSolar
+                    ? `${auditResult.internetSpeed} • ${auditResult.contractEnd}`
+                    : `Speed: ${auditResult.internetSpeed} • End: ${auditResult.contractEnd}`}
                 </div>
               </div>
             </div>

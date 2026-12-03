@@ -140,6 +140,64 @@ export const INDUSTRIES = [
     ],
   },
   {
+    id: 'solar',
+    label: 'Solar & Energy',
+    emoji: '☀️',
+    tagline: 'High-Bill Electric Audits, New Roof Cross-Sells, EV/Pool Loads & Battery Storage',
+    absenteeFilterLabel: 'High-Usage / Owner-Occupied Filter (CSV/Excel)',
+    profiles: [
+      {
+        id: 'High-Bill Electric Audit',
+        label: 'Electric Bill Audit',
+        badge: 'TECO / Duke / FPL',
+        description: 'Extract utility provider, monthly kWh, electric bill ($), and meter address for solar offset sizing.',
+        guidance:
+          'Extract the utility account holder/homeowner as target_person, the metered service address as associated_property, and the electric utility provider + rate tier as professional_affiliation.',
+      },
+      {
+        id: 'New Roof → Solar Cross-Sell',
+        label: 'New Roof Cross-Sell',
+        badge: 'Roof Permits 0-24 Mo',
+        description: 'Homeowners with recent roof replacements (zero re-roof objection — highest solar close rate).',
+        guidance:
+          'Extract the homeowner/property owner as target_person, the newly roofed property as associated_property, and roofing contractor / permit status as professional_affiliation.',
+      },
+      {
+        id: 'Pool, HVAC & EV High-Usage',
+        label: 'Pool, HVAC & EV Load',
+        badge: '200A / High kWh',
+        description: 'Homes with pool, heat-pump, or EV charger electrical permits needing solar + 200A panel offset.',
+        guidance:
+          'Extract the homeowner as target_person, the jobsite address as associated_property, and electrical/pool contractor + permit type as professional_affiliation.',
+      },
+      {
+        id: 'Solar & Battery Storage',
+        label: 'Battery & Expansion',
+        badge: 'Powerwall / Enphase',
+        description: 'Existing solar owners or outage-prone zip codes needing battery backup or panel add-ons.',
+        guidance:
+          'Extract the homeowner as target_person, property address as associated_property, and existing solar/electrical permit info as professional_affiliation.',
+      },
+      {
+        id: 'Commercial Rooftop Solar',
+        label: 'Commercial Solar',
+        badge: '30% ITC + MACRS',
+        description: 'Warehouses, retail plazas, churches, and flat-roof commercial owners with high daytime kW demand.',
+        guidance:
+          'Extract the commercial owner/facility manager as target_person, commercial building address as associated_property, and owning entity/company as professional_affiliation.',
+      },
+    ],
+    quickFields: [
+      { name: 'utility_provider', description: 'Electric utility company (TECO, Duke Energy, FPL, etc.)' },
+      { name: 'monthly_electric_bill', description: 'Average or latest monthly electric bill in USD' },
+      { name: 'avg_monthly_kwh', description: 'Monthly electricity usage in kWh' },
+      { name: 'roof_age_years', description: 'Age of the roof in years or last roof permit year' },
+      { name: 'main_panel_amps', description: 'Main electrical panel amperage (e.g., 150A, 200A)' },
+      { name: 'permit_number', description: 'Municipal roof, electrical, or solar permit number' },
+      { name: 'estimated_system_kw', description: 'Recommended solar system size in kW' },
+    ],
+  },
+  {
     id: 'loans',
     label: 'Loans & Mortgage',
     emoji: '💰',

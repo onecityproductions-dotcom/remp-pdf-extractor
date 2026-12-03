@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, ClipboardList, Database, FileSpreadsheet, Smartphone, Sparkles, Store, Wifi, Zap } from 'lucide-react';
+import { Building2, ClipboardList, Database, FileSpreadsheet, Smartphone, Sparkles, Store, Sun, Wifi, Zap } from 'lucide-react';
 import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
@@ -8,6 +8,7 @@ import CompletedLeadsPanel from './components/CompletedLeadsPanel';
 import RempInternalPage from './components/RempInternalPage';
 import BillAuditPage from './components/BillAuditPage';
 import TelecomDeskPage from './components/TelecomDeskPage';
+import SolarDeskPage from './components/SolarDeskPage';
 import { getIndustryById } from './config/industries';
 import {
   fetchExistingPropertyAddresses,
@@ -63,6 +64,34 @@ function isTelecomCollected(record) {
   );
 }
 
+const SOLAR_PROFILES = new Set([
+  'High-Bill Electric Audit',
+  'New Roof → Solar Cross-Sell',
+  'Pool, HVAC & EV High-Usage',
+  'Solar & Battery Storage',
+  'Commercial Rooftop Solar',
+  'Solar & Electrical Permits',
+]);
+
+function isSolarLead(record) {
+  const ind = record?.meta_data?.industry_id;
+  const prof = record?.meta_data?.profile_id;
+  const verts = record?.meta_data?.eligible_verticals;
+  return (
+    ind === 'solar' ||
+    SOLAR_PROFILES.has(prof) ||
+    (Array.isArray(verts) && (verts.includes('solar_residential') || verts.includes('solar_commercial')))
+  );
+}
+
+function isSolarCollected(record) {
+  return (
+    isLeadComplete(record) ||
+    record?.meta_data?.telecom_status === 'bill_uploaded' ||
+    record?.meta_data?.profile_id === 'High-Bill Electric Audit'
+  );
+}
+
 const BPO_SOURCE_PROFILES = new Set(['Pre-Foreclosure / Lis Pendens', 'Probate & Estate Filings']);
 
 function deriveBpoLeadsFromFilings(marketplaceRecords) {
@@ -105,6 +134,8 @@ export default function App() {
     if (typeof window === 'undefined') return 'marketplace';
     if (window.location.pathname.startsWith('/remp')) return 'remp';
     if (window.location.pathname.startsWith('/telecom')) return 'telecom';
+    if (window.location.pathname.startsWith('/solar-audit')) return 'solar-audit';
+    if (window.location.pathname.startsWith('/solar')) return 'solar';
     if (window.location.pathname.startsWith('/bill-audit')) return 'bill-audit';
     return 'marketplace';
   });
@@ -113,6 +144,8 @@ export default function App() {
     const onPop = () => {
       if (window.location.pathname.startsWith('/remp')) setActivePage('remp');
       else if (window.location.pathname.startsWith('/telecom')) setActivePage('telecom');
+      else if (window.location.pathname.startsWith('/solar-audit')) setActivePage('solar-audit');
+      else if (window.location.pathname.startsWith('/solar')) setActivePage('solar');
       else if (window.location.pathname.startsWith('/bill-audit')) setActivePage('bill-audit');
       else setActivePage('marketplace');
     };
@@ -128,6 +161,10 @@ export default function App() {
           ? '/remp'
           : page === 'telecom'
           ? '/telecom'
+          : page === 'solar'
+          ? '/solar'
+          : page === 'solar-audit'
+          ? '/solar-audit'
           : page === 'bill-audit'
           ? '/bill-audit'
           : '/';
@@ -347,10 +384,17 @@ export default function App() {
   ];
   const telecomCollectedLeads = results.filter((r) => isTelecomLead(r) && isTelecomCollected(r));
   const telecomPendingCount = results.filter((r) => isTelecomLead(r) && !isTelecomCollected(r)).length;
+  const solarCollectedLeads = results.filter((r) => isSolarLead(r) && isSolarCollected(r));
+  const solarPendingCount = results.filter((r) => isSolarLead(r) && !isSolarCollected(r)).length;
   const incompleteLeads = marketplaceLeads.filter(
-    (r) => !isLeadComplete(r) && !(isTelecomLead(r) && isTelecomCollected(r))
+    (r) =>
+      !isLeadComplete(r) &&
+      !(isTelecomLead(r) && isTelecomCollected(r)) &&
+      !(isSolarLead(r) && isSolarCollected(r))
   );
-  const completedLeads = marketplaceLeads.filter((r) => isLeadComplete(r) && !isTelecomLead(r));
+  const completedLeads = marketplaceLeads.filter(
+    (r) => isLeadComplete(r) && !isTelecomLead(r) && !isSolarLead(r)
+  );
 
   const handleMergeSupabaseLeads = (loaded) => {
     let addedCount = 0;
@@ -393,11 +437,11 @@ export default function App() {
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                   <Zap className="h-3 w-3 fill-amber-500 text-amber-600" />
-                  10 Verticals
+                  11 Verticals
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-500">
-                Real Estate • Cell &amp; Internet • Loans • Insurance • Auto • Home Services • Merchant • Legal • Marketing • Medical ✨
+                Real Estate • Cell &amp; Internet • Solar • Loans • Insurance • Auto • Home Services • Merchant • Legal • Marketing • Medical ✨
               </p>
             </div>
           </div>
@@ -442,9 +486,21 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => navigateTo('solar')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                  activePage === 'solar'
+                    ? 'bg-amber-500 text-white shadow-xs'
+                    : 'text-amber-800 hover:bg-white/70'
+                }`}
+              >
+                <Sun className="h-3.5 w-3.5" />
+                Solar Desk ({solarCollectedLeads.length})
+              </button>
+              <button
+                type="button"
                 onClick={() => navigateTo('bill-audit')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
-                  activePage === 'bill-audit'
+                  activePage === 'bill-audit' || activePage === 'solar-audit'
                     ? 'bg-rose-600 text-white shadow-xs'
                     : 'text-rose-800 hover:bg-white/70'
                 }`}
@@ -492,8 +548,17 @@ export default function App() {
             onLoadSupabaseLeads={handleMergeSupabaseLeads}
             onOpenBillAudit={() => navigateTo('bill-audit')}
           />
-        ) : activePage === 'bill-audit' ? (
+        ) : activePage === 'solar' ? (
+          <SolarDeskPage
+            solarRecords={solarCollectedLeads}
+            pendingCount={solarPendingCount}
+            setAllRecords={setResults}
+            onLoadSupabaseLeads={handleMergeSupabaseLeads}
+            onOpenSolarAudit={() => navigateTo('solar-audit')}
+          />
+        ) : activePage === 'bill-audit' || activePage === 'solar-audit' ? (
           <BillAuditPage
+            initialMode={activePage === 'solar-audit' ? 'solar' : 'business'}
             onAddAuditedLead={(lead) => setResults((prev) => [lead, ...prev])}
           />
         ) : (
