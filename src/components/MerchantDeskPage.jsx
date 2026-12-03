@@ -5,15 +5,13 @@ import {
   CloudDownload,
   Copy,
   CreditCard,
-  Download,
   ExternalLink,
   Search,
-  Send,
   Square,
-  UserCheck,
   Wifi,
 } from 'lucide-react';
 import Papa from 'papaparse';
+import PartnerHandoffBar from './PartnerHandoffBar';
 import {
   fetchLeadsFromSupabase,
   isSupabaseConfigured,
@@ -452,53 +450,51 @@ export default function MerchantDeskPage({
           </div>
         </div>
 
-        <div className="mt-4 flex flex-col gap-2.5 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3.5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
-            <UserCheck className="h-4 w-4 text-emerald-600" />
-            <span>
-              {selectedUids.size > 0
-                ? `${selectedUids.size} Selected`
-                : `All ${filteredRecords.length} Filtered`}
-              :
-            </span>
-          </div>
-          <input
-            type="text"
-            value={repName}
-            onChange={(e) => setRepName(e.target.value)}
-            placeholder="Assign to ISO / POS Rep"
-            className="flex-1 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none"
-          />
-          <select
-            value={targetStatus}
-            onChange={(e) => setTargetStatus(e.target.value)}
-            className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
-          >
-            {MERCHANT_STATUS_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={handleBatchAssignOrUpdate}
-            disabled={isUpdating || filteredRecords.length === 0}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
-          >
-            <Send className="h-3.5 w-3.5" />
-            {isUpdating ? 'Saving...' : 'Assign & Update'}
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={filteredRecords.length === 0}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-teal-700 disabled:opacity-50"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export Merchant CSV
-          </button>
-        </div>
+        <PartnerHandoffBar
+          deskKey="merchant"
+          targetRecords={
+            selectedUids.size > 0
+              ? filteredRecords.filter((r) => selectedUids.has(r.meta_data?.lead_uid))
+              : filteredRecords
+          }
+          selectedCount={selectedUids.size}
+          repName={repName}
+          setRepName={setRepName}
+          targetStatus={targetStatus}
+          setTargetStatus={setTargetStatus}
+          statusOptions={MERCHANT_STATUS_OPTIONS}
+          isUpdating={isUpdating}
+          onAssignAndUpdate={handleBatchAssignOrUpdate}
+          onExportCsv={handleExportCsv}
+          onStatusMessage={setStatusBanner}
+          formatBatchText={(list, rep) =>
+            [
+              `POS / MERCHANT PARTNER HANDOFF (${list.length} Lead${list.length === 1 ? '' : 's'})${rep ? ` -> ${rep}` : ''}`,
+              '====================================',
+              ...list.map((rec, idx) => {
+                const p = rec.extracted_entities?.target_person ?? {};
+                const prop = rec.extracted_entities?.associated_property ?? {};
+                const aff = rec.extracted_entities?.professional_affiliation ?? {};
+                const custom = rec.extracted_entities?.custom_fields ?? {};
+                const audit = rec.meta_data?.telecom_audit_data ?? {};
+                const proc = audit.current_processor || custom.current_processor || '';
+                const vol = audit.monthly_card_volume || custom.monthly_card_volume || '';
+                const rate = audit.effective_rate || custom.effective_rate || '';
+                return [
+                  `${idx + 1}. ${p.full_name || 'N/A'}${aff.brokerage_or_entity ? ` (${aff.brokerage_or_entity})` : ''}`,
+                  `   Phone: ${p.phone || 'N/A'} | Email: ${p.email || 'N/A'}`,
+                  `   Address: ${[prop.street_address, prop.city, prop.state, prop.zip_code].filter(Boolean).join(', ') || 'N/A'}`,
+                  `   Lane: ${rec.meta_data?.profile_id || 'Merchant & POS'}`,
+                  (proc || vol || rate)
+                    ? `   Processing: ${[proc, vol ? `$${String(vol).replace(/^\$/, '')}/mo` : null, rate ? `${rate}%` : null].filter(Boolean).join(' • ')}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join('\n');
+              }),
+            ].join('\n\n')
+          }
+        />
 
         {filteredRecords.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-10 text-center">

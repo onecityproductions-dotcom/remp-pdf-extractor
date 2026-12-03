@@ -4,16 +4,14 @@ import {
   CheckSquare,
   CloudDownload,
   Copy,
-  Download,
   ExternalLink,
   Search,
-  Send,
   Square,
   Sun,
-  UserCheck,
   Zap,
 } from 'lucide-react';
 import Papa from 'papaparse';
+import PartnerHandoffBar from './PartnerHandoffBar';
 import {
   fetchLeadsFromSupabase,
   isSupabaseConfigured,
@@ -452,53 +450,50 @@ export default function SolarDeskPage({
           </div>
         </div>
 
-        <div className="mt-4 flex flex-col gap-2.5 rounded-2xl border border-amber-100 bg-amber-50/60 p-3.5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
-            <UserCheck className="h-4 w-4 text-amber-600" />
-            <span>
-              {selectedUids.size > 0
-                ? `${selectedUids.size} Selected`
-                : `All ${filteredRecords.length} Filtered`}
-              :
-            </span>
-          </div>
-          <input
-            type="text"
-            value={repName}
-            onChange={(e) => setRepName(e.target.value)}
-            placeholder="Assign to Setter / Closer (e.g., Solar Closer Alex)"
-            className="flex-1 rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-amber-500 focus:outline-none"
-          />
-          <select
-            value={targetStatus}
-            onChange={(e) => setTargetStatus(e.target.value)}
-            className="rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-amber-500 focus:outline-none"
-          >
-            {SOLAR_STATUS_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={handleBatchAssignOrUpdate}
-            disabled={isUpdating || filteredRecords.length === 0}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-700 disabled:opacity-50"
-          >
-            <Send className="h-3.5 w-3.5" />
-            {isUpdating ? 'Saving...' : 'Assign & Update'}
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={filteredRecords.length === 0}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export Solar CSV
-          </button>
-        </div>
+        <PartnerHandoffBar
+          deskKey="solar"
+          targetRecords={
+            selectedUids.size > 0
+              ? filteredRecords.filter((r) => selectedUids.has(r.meta_data?.lead_uid))
+              : filteredRecords
+          }
+          selectedCount={selectedUids.size}
+          repName={repName}
+          setRepName={setRepName}
+          targetStatus={targetStatus}
+          setTargetStatus={setTargetStatus}
+          statusOptions={SOLAR_STATUS_OPTIONS}
+          isUpdating={isUpdating}
+          onAssignAndUpdate={handleBatchAssignOrUpdate}
+          onExportCsv={handleExportCsv}
+          onStatusMessage={setStatusBanner}
+          formatBatchText={(list, rep) =>
+            [
+              `SOLAR PARTNER HANDOFF (${list.length} Lead${list.length === 1 ? '' : 's'})${rep ? ` -> ${rep}` : ''}`,
+              '====================================',
+              ...list.map((rec, idx) => {
+                const p = rec.extracted_entities?.target_person ?? {};
+                const prop = rec.extracted_entities?.associated_property ?? {};
+                const custom = rec.extracted_entities?.custom_fields ?? {};
+                const audit = rec.meta_data?.telecom_audit_data ?? {};
+                const utility = audit.utility_provider || custom.utility_provider || '';
+                const bill = audit.monthly_electric_bill || custom.monthly_electric_bill || '';
+                const kw = audit.recommended_kw || custom.estimated_system_kw || '';
+                return [
+                  `${idx + 1}. ${p.full_name || 'N/A'}`,
+                  `   Phone: ${p.phone || 'N/A'} | Email: ${p.email || 'N/A'}`,
+                  `   Address: ${[prop.street_address, prop.city, prop.state, prop.zip_code].filter(Boolean).join(', ') || 'N/A'}`,
+                  `   Lane: ${rec.meta_data?.profile_id || 'Solar & Energy'}`,
+                  (utility || bill || kw)
+                    ? `   Usage/Specs: ${[utility, bill ? `$${String(bill).replace(/^\$/, '')}/mo` : null, kw ? `${kw} kW` : null].filter(Boolean).join(' • ')}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join('\n');
+              }),
+            ].join('\n\n')
+          }
+        />
 
         {filteredRecords.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-10 text-center">
