@@ -412,11 +412,29 @@ export const INDUSTRIES = [
         guidance:
           'Extract the merchant owner/contact as target_person, business address as associated_property, and current processor + business name as professional_affiliation.',
       },
+      {
+        id: 'DBPR Hospitality & Salons',
+        label: 'DBPR Food / Salon',
+        badge: 'DBPR Licenses',
+        description: 'Restaurants, bars, food trucks, salons & med-spas pulling new or renewed DBPR licenses.',
+        guidance:
+          'Extract the licensee/owner as target_person, storefront/restaurant address as associated_property, and DBA/business name + license type as professional_affiliation.',
+      },
+      {
+        id: 'High-Ticket Field Service & Auto',
+        label: 'High-Ticket Service / Auto',
+        badge: 'Invoice / Mobile Pay',
+        description: 'HVAC, roofing, plumbing & auto repair shops running $2k-$15k tickets overpaying on Square/Stripe.',
+        guidance:
+          'Extract the shop owner/contractor as target_person, shop/business address as associated_property, and business name + trade as professional_affiliation.',
+      },
     ],
     quickFields: [
       { name: 'monthly_card_volume', description: 'Monthly credit/debit processing volume in USD' },
       { name: 'current_processor', description: 'Current merchant processor or POS (Toast, Clover, Square)' },
       { name: 'effective_rate', description: 'Effective processing fee percentage' },
+      { name: 'monthly_fees', description: 'Total monthly processing fees paid in USD' },
+      { name: 'pos_system_type', description: 'POS hardware or invoicing tool in use' },
       { name: 'employee_count', description: 'Number of employees for payroll' },
     ],
   },

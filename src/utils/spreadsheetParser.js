@@ -117,6 +117,10 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     const monthlyElectricBill = pickField(row, ['monthlyelectricbill', 'electricbill', 'monthlybill', 'avgbill']);
     const roofAge = pickField(row, ['roofageyears', 'roofage', 'roofyear']);
     const mainPanelAmps = pickField(row, ['mainpanelamps', 'panelamps', 'serviceamps']);
+    const monthlyCardVolume = pickField(row, ['monthlycardvolume', 'cardvolume', 'monthlyvolume', 'processingvolume']);
+    const currentProcessor = pickField(row, ['currentprocessor', 'processor', 'pos', 'possystem']);
+    const effectiveRate = pickField(row, ['effectiverate', 'processingrate', 'rate']);
+    const licenseType = pickField(row, ['licensetype', 'licenseclass', 'category', 'trade', 'businesstype']);
 
     if (!streetAddress && !fullName) continue;
 
@@ -154,6 +158,22 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     if (parsedBill >= 180) {
       distressSignals.push('high_electric_bill');
     }
+    const parsedVolume = Number(String(monthlyCardVolume).replace(/[^0-9.]/g, '')) || 0;
+    if (parsedVolume >= 20000) {
+      distressSignals.push('high_card_volume');
+    }
+    const parsedRate = Number(String(effectiveRate).replace(/[^0-9.]/g, '')) || 0;
+    if (parsedRate >= 2.6) {
+      distressSignals.push('high_effective_rate');
+    }
+    const licLower = `${licenseType} ${permitType} ${entityName}`.toLowerCase();
+    if (
+      /\b(restaurant|food|bar|tavern|liquor|salon|cosmetology|barber|spa|auto|hvac|plumbing|cafe|bakery)\b/.test(
+        licLower
+      )
+    ) {
+      distressSignals.push('pos_hospitality_dbpr');
+    }
 
     let score = 45;
     if (isOutOfState) score += 25;
@@ -163,6 +183,9 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     if (distressSignals.includes('new_roof_permit')) score += 15;
     if (distressSignals.includes('panel_ev_pool')) score += 12;
     if (distressSignals.includes('high_electric_bill')) score += 15;
+    if (distressSignals.includes('high_card_volume')) score += 15;
+    if (distressSignals.includes('high_effective_rate')) score += 12;
+    if (distressSignals.includes('pos_hospitality_dbpr')) score += 12;
     if (email) score += 15;
     if (phone) score += 15;
 
@@ -179,6 +202,10 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     if (monthlyElectricBill) customFields.monthly_electric_bill = monthlyElectricBill;
     if (roofAge) customFields.roof_age_years = roofAge;
     if (mainPanelAmps) customFields.main_panel_amps = mainPanelAmps;
+    if (monthlyCardVolume) customFields.monthly_card_volume = monthlyCardVolume;
+    if (currentProcessor) customFields.current_processor = currentProcessor;
+    if (effectiveRate) customFields.effective_rate = effectiveRate;
+    if (licenseType) customFields.license_type = licenseType;
 
     records.push({
       document_type: `Spreadsheet (${profile})`,

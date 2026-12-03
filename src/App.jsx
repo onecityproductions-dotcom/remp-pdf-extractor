@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, ClipboardList, Database, FileSpreadsheet, Smartphone, Sparkles, Store, Sun, Wifi, Zap } from 'lucide-react';
+import { Building2, ClipboardList, CreditCard, Database, FileSpreadsheet, Smartphone, Sparkles, Store, Sun, Wifi, Zap } from 'lucide-react';
 import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
@@ -9,6 +9,7 @@ import RempInternalPage from './components/RempInternalPage';
 import BillAuditPage from './components/BillAuditPage';
 import TelecomDeskPage from './components/TelecomDeskPage';
 import SolarDeskPage from './components/SolarDeskPage';
+import MerchantDeskPage from './components/MerchantDeskPage';
 import { getIndustryById } from './config/industries';
 import {
   fetchExistingPropertyAddresses,
@@ -92,6 +93,33 @@ function isSolarCollected(record) {
   );
 }
 
+const MERCHANT_PROFILES = new Set([
+  'Restaurant & Retail POS',
+  'New Business / Payroll Setup',
+  'Merchant Statement Audit',
+  'DBPR Hospitality & Salons',
+  'High-Ticket Field Service & Auto',
+]);
+
+function isMerchantLead(record) {
+  const ind = record?.meta_data?.industry_id;
+  const prof = record?.meta_data?.profile_id;
+  const verts = record?.meta_data?.eligible_verticals;
+  return (
+    ind === 'merchant' ||
+    MERCHANT_PROFILES.has(prof) ||
+    (Array.isArray(verts) && verts.includes('merchant_pos'))
+  );
+}
+
+function isMerchantCollected(record) {
+  return (
+    isLeadComplete(record) ||
+    record?.meta_data?.telecom_status === 'bill_uploaded' ||
+    record?.meta_data?.profile_id === 'Merchant Statement Audit'
+  );
+}
+
 const BPO_SOURCE_PROFILES = new Set(['Pre-Foreclosure / Lis Pendens', 'Probate & Estate Filings']);
 
 function deriveBpoLeadsFromFilings(marketplaceRecords) {
@@ -136,6 +164,8 @@ export default function App() {
     if (window.location.pathname.startsWith('/telecom')) return 'telecom';
     if (window.location.pathname.startsWith('/solar-audit')) return 'solar-audit';
     if (window.location.pathname.startsWith('/solar')) return 'solar';
+    if (window.location.pathname.startsWith('/pos-audit')) return 'pos-audit';
+    if (window.location.pathname.startsWith('/merchant')) return 'merchant';
     if (window.location.pathname.startsWith('/bill-audit')) return 'bill-audit';
     return 'marketplace';
   });
@@ -146,6 +176,8 @@ export default function App() {
       else if (window.location.pathname.startsWith('/telecom')) setActivePage('telecom');
       else if (window.location.pathname.startsWith('/solar-audit')) setActivePage('solar-audit');
       else if (window.location.pathname.startsWith('/solar')) setActivePage('solar');
+      else if (window.location.pathname.startsWith('/pos-audit')) setActivePage('pos-audit');
+      else if (window.location.pathname.startsWith('/merchant')) setActivePage('merchant');
       else if (window.location.pathname.startsWith('/bill-audit')) setActivePage('bill-audit');
       else setActivePage('marketplace');
     };
@@ -165,6 +197,10 @@ export default function App() {
           ? '/solar'
           : page === 'solar-audit'
           ? '/solar-audit'
+          : page === 'merchant'
+          ? '/merchant'
+          : page === 'pos-audit'
+          ? '/pos-audit'
           : page === 'bill-audit'
           ? '/bill-audit'
           : '/';
@@ -386,14 +422,17 @@ export default function App() {
   const telecomPendingCount = results.filter((r) => isTelecomLead(r) && !isTelecomCollected(r)).length;
   const solarCollectedLeads = results.filter((r) => isSolarLead(r) && isSolarCollected(r));
   const solarPendingCount = results.filter((r) => isSolarLead(r) && !isSolarCollected(r)).length;
+  const merchantCollectedLeads = results.filter((r) => isMerchantLead(r) && isMerchantCollected(r));
+  const merchantPendingCount = results.filter((r) => isMerchantLead(r) && !isMerchantCollected(r)).length;
   const incompleteLeads = marketplaceLeads.filter(
     (r) =>
       !isLeadComplete(r) &&
       !(isTelecomLead(r) && isTelecomCollected(r)) &&
-      !(isSolarLead(r) && isSolarCollected(r))
+      !(isSolarLead(r) && isSolarCollected(r)) &&
+      !(isMerchantLead(r) && isMerchantCollected(r))
   );
   const completedLeads = marketplaceLeads.filter(
-    (r) => isLeadComplete(r) && !isTelecomLead(r) && !isSolarLead(r)
+    (r) => isLeadComplete(r) && !isTelecomLead(r) && !isSolarLead(r) && !isMerchantLead(r)
   );
 
   const handleMergeSupabaseLeads = (loaded) => {
@@ -498,9 +537,21 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => navigateTo('merchant')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                  activePage === 'merchant'
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'text-teal-800 hover:bg-white/70'
+                }`}
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                Merchant Desk ({merchantCollectedLeads.length})
+              </button>
+              <button
+                type="button"
                 onClick={() => navigateTo('bill-audit')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
-                  activePage === 'bill-audit' || activePage === 'solar-audit'
+                  activePage === 'bill-audit' || activePage === 'solar-audit' || activePage === 'pos-audit'
                     ? 'bg-rose-600 text-white shadow-xs'
                     : 'text-rose-800 hover:bg-white/70'
                 }`}
@@ -556,9 +607,23 @@ export default function App() {
             onLoadSupabaseLeads={handleMergeSupabaseLeads}
             onOpenSolarAudit={() => navigateTo('solar-audit')}
           />
-        ) : activePage === 'bill-audit' || activePage === 'solar-audit' ? (
+        ) : activePage === 'merchant' ? (
+          <MerchantDeskPage
+            merchantRecords={merchantCollectedLeads}
+            pendingCount={merchantPendingCount}
+            setAllRecords={setResults}
+            onLoadSupabaseLeads={handleMergeSupabaseLeads}
+            onOpenPosAudit={() => navigateTo('pos-audit')}
+          />
+        ) : activePage === 'bill-audit' || activePage === 'solar-audit' || activePage === 'pos-audit' ? (
           <BillAuditPage
-            initialMode={activePage === 'solar-audit' ? 'solar' : 'business'}
+            initialMode={
+              activePage === 'solar-audit'
+                ? 'solar'
+                : activePage === 'pos-audit'
+                ? 'merchant'
+                : 'business'
+            }
             onAddAuditedLead={(lead) => setResults((prev) => [lead, ...prev])}
           />
         ) : (
