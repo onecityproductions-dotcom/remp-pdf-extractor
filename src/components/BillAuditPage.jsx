@@ -300,24 +300,48 @@ export default function BillAuditPage({ onAddAuditedLead, initialMode = 'busines
       <section className="rounded-3xl border border-indigo-200 bg-white/95 p-6 shadow-md backdrop-blur-sm sm:p-8">
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-rose-800">
-              <Sparkles className="h-3.5 w-3.5 text-rose-600" />
-              Direct Verizon Connectivity Concierge
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${
+                accountType === 'solar'
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-rose-100 text-rose-800'
+              }`}
+            >
+              <Sparkles
+                className={`h-3.5 w-3.5 ${
+                  accountType === 'solar' ? 'text-amber-600' : 'text-rose-600'
+                }`}
+              />
+              {accountType === 'solar'
+                ? 'Solar & Utility Offset Concierge'
+                : 'Direct Verizon Connectivity Concierge'}
             </span>
             <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
-              Free Wireless &amp; Internet Bill Audit
+              {accountType === 'solar'
+                ? 'Free Solar & Electric Bill Audit'
+                : 'Free Wireless & Internet Bill Audit'}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Upload your AT&amp;T, T-Mobile, Spectrum, or Frontier bill (PDF or photo) for an instant Verizon savings &amp; switching-credit breakdown.
+              {accountType === 'solar'
+                ? 'Upload your TECO, Duke Energy, FPL, or utility bill (PDF or photo) for an instant solar kW sizing, savings & 30% ITC estimate.'
+                : 'Upload your AT&T, T-Mobile, Spectrum, or Frontier bill (PDF or photo) for an instant Verizon savings & switching-credit breakdown.'}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-600 to-indigo-600 text-white shadow-md">
-              <Smartphone className="h-6 w-6" />
-            </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-cyan-500 text-white shadow-md">
-              <Wifi className="h-6 w-6" />
-            </div>
+            {accountType === 'solar' ? (
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md">
+                <Sun className="h-6 w-6" />
+              </div>
+            ) : (
+              <>
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-600 to-indigo-600 text-white shadow-md">
+                  <Smartphone className="h-6 w-6" />
+                </div>
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-cyan-500 text-white shadow-md">
+                  <Wifi className="h-6 w-6" />
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -420,10 +444,14 @@ export default function BillAuditPage({ onAddAuditedLead, initialMode = 'busines
               <>
                 <UploadCloud className="mb-2 h-8 w-8 text-indigo-600" />
                 <span className="text-sm font-bold text-slate-900">
-                  Upload Your Latest Wireless or Internet Bill (PDF or Photo)
+                  {accountType === 'solar'
+                    ? 'Upload Your Latest Electric Utility Bill (PDF or Photo)'
+                    : 'Upload Your Latest Wireless or Internet Bill (PDF or Photo)'}
                 </span>
                 <span className="mt-1 text-xs text-slate-500">
-                  AI extracts your carrier, line count &amp; monthly spend automatically
+                  {accountType === 'solar'
+                    ? 'AI extracts your utility provider, kWh usage & monthly electric spend automatically'
+                    : 'AI extracts your carrier, line count & monthly spend automatically'}
                 </span>
               </>
             )}
@@ -437,7 +465,9 @@ export default function BillAuditPage({ onAddAuditedLead, initialMode = 'busines
               className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600"
             />
             <span>
-              I consent to having my uploaded bill analyzed for Verizon Business / Consumer rate comparison and having a Verizon connectivity specialist contact me with a custom savings quote.
+              {accountType === 'solar'
+                ? 'I consent to having my uploaded electric bill analyzed for solar offset sizing and having a solar specialist contact me with a custom savings & 30% ITC quote.'
+                : 'I consent to having my uploaded bill analyzed for Verizon Business / Consumer rate comparison and having a Verizon connectivity specialist contact me with a custom savings quote.'}
             </span>
           </label>
 
@@ -450,17 +480,25 @@ export default function BillAuditPage({ onAddAuditedLead, initialMode = 'busines
           <button
             type="submit"
             disabled={isAnalyzing || !billFile}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-rose-600 via-indigo-600 to-violet-600 px-6 py-3.5 text-sm font-extrabold text-white shadow-lg transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-extrabold text-white shadow-lg transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50 ${
+              accountType === 'solar'
+                ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-600'
+                : 'bg-gradient-to-r from-rose-600 via-indigo-600 to-violet-600'
+            }`}
           >
             {isAnalyzing ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" />
-                Auditing Bill &amp; Calculating Verizon Savings...
+                {accountType === 'solar'
+                  ? 'Auditing Electric Bill & Sizing Solar...'
+                  : 'Auditing Bill & Calculating Verizon Savings...'}
               </>
             ) : (
               <>
                 <DollarSign className="h-5 w-5" />
-                Run Instant Verizon Bill Audit
+                {accountType === 'solar'
+                  ? 'Run Instant Solar Savings Audit'
+                  : 'Run Instant Verizon Bill Audit'}
               </>
             )}
           </button>
