@@ -356,9 +356,11 @@ export default function RempInternalPage({
     const isBpo = record.meta_data?.profile_id === 'BPO & REO Sources';
     const addr = [prop.street_address, prop.city, prop.state, prop.zip_code].filter(Boolean).join(', ');
 
-    const text = isBpo
+    const telecomPs = `\n\nP.S. — We also launched a Tampa Move-In & Business Connectivity Concierge with direct Verizon pricing + cash rebates for switching (including portable 5G internet for vacant turnovers & smart locks). Reply "RATES" or check https://remp-pdf-extractor.netlify.app/bill-audit if you want the link for your buyers, properties, or your own lines.`;
+
+    const text = (isBpo
       ? `Hi ${person.full_name || 'Team'},\n\nI'm a licensed Florida Broker with Real Estate Management Partners (REMP) covering Tampa Bay (Hillsborough, Pinellas & Pasco).\n\nI saw the recent filing on ${addr}${aff.brokerage_or_entity ? ` (${aff.brokerage_or_entity})` : ''}. If you need a fast, accurate 24-hour Exterior or Interior BPO—or full REO asset management & disposition—we handle these directly with no AMC delays.\n\nHappy to send over a sample BPO package today. What is the best email for valuation requests?\n\nBest,\nReal Estate Management Partners (REMP)`
-      : `Hi ${person.full_name || 'Homeowner'},\n\nI'm reaching out from Real Estate Management Partners (REMP) in Tampa Bay regarding your property at ${addr}.\n\nBecause you own the home from out of area, I wanted to see if you're happy with your current management/rental performance—we specialize in hands-free Tampa Bay property management with full tenant screening, maintenance oversight, and transparent owner reporting.\n\nWould you be open to a quick 5-minute rental market & management review this week?\n\nBest,\nReal Estate Management Partners (REMP)`;
+      : `Hi ${person.full_name || 'Homeowner'},\n\nI'm reaching out from Real Estate Management Partners (REMP) in Tampa Bay regarding your property at ${addr}.\n\nBecause you own the home from out of area, I wanted to see if you're happy with your current management/rental performance—we specialize in hands-free Tampa Bay property management with full tenant screening, maintenance oversight, and transparent owner reporting.\n\nWould you be open to a quick 5-minute rental market & management review this week?\n\nBest,\nReal Estate Management Partners (REMP)`) + telecomPs;
 
     setPitchModal({
       title: isBpo ? 'Direct BPO Outreach Script' : 'Out-of-State Property Management Pitch',

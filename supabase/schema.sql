@@ -133,3 +133,17 @@ create policy "Allow anon access for hcpa_sales_comps"
   to anon, authenticated
   using (true)
   with check (true);
+
+
+-- 5. Unified Multi-Vertical & Verizon Telecom Tracking Columns
+alter table public.scraped_leads
+  add column if not exists eligible_verticals text[] not null default '{}',
+  add column if not exists telecom_status text not null default 'unpitched',
+  add column if not exists telecom_audit_data jsonb not null default '{}'::jsonb,
+  add column if not exists telecom_consent_at timestamptz;
+
+alter table public.remp_extracted_records
+  add column if not exists eligible_verticals text[] not null default '{}',
+  add column if not exists telecom_status text not null default 'unpitched',
+  add column if not exists telecom_audit_data jsonb not null default '{}'::jsonb,
+  add column if not exists telecom_consent_at timestamptz;

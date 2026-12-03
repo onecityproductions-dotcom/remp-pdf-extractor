@@ -121,6 +121,14 @@ export const INDUSTRIES = [
         guidance:
           'Extract the new homeowner/buyer as target_person, the newly purchased home address as associated_property, and buyer/resident role as professional_affiliation.',
       },
+      {
+        id: 'B2B Field-Crew & Storefront',
+        label: 'B2B Field-Crew & POS',
+        badge: 'DBPR / Storefronts',
+        description: 'Contractors with 3+ field lines (My Biz Plan) & retail storefronts needing POS failover internet.',
+        guidance:
+          'Extract the contractor/business owner as target_person, business/storefront address as associated_property, and trade/company name as professional_affiliation.',
+      },
     ],
     quickFields: [
       { name: 'current_carrier', description: 'Current wireless or internet provider (e.g. Verizon, AT&T, Spectrum)' },

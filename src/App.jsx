@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, ClipboardList, Database, FileSpreadsheet, Sparkles, Store, Zap } from 'lucide-react';
+import { Building2, ClipboardList, Database, FileSpreadsheet, Sparkles, Store, Wifi, Zap } from 'lucide-react';
 import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
 import SkipTracerPanel from './components/SkipTracerPanel';
 import CompletedLeadsPanel from './components/CompletedLeadsPanel';
 import RempInternalPage from './components/RempInternalPage';
+import BillAuditPage from './components/BillAuditPage';
 import { getIndustryById } from './config/industries';
 import {
   fetchExistingPropertyAddresses,
@@ -72,15 +73,18 @@ function deriveBpoLeadsFromFilings(marketplaceRecords) {
 }
 
 export default function App() {
-  const [activePage, setActivePage] = useState(() =>
-    typeof window !== 'undefined' && window.location.pathname.startsWith('/remp')
-      ? 'remp'
-      : 'marketplace'
-  );
+  const [activePage, setActivePage] = useState(() => {
+    if (typeof window === 'undefined') return 'marketplace';
+    if (window.location.pathname.startsWith('/remp')) return 'remp';
+    if (window.location.pathname.startsWith('/bill-audit')) return 'bill-audit';
+    return 'marketplace';
+  });
 
   useEffect(() => {
     const onPop = () => {
-      setActivePage(window.location.pathname.startsWith('/remp') ? 'remp' : 'marketplace');
+      if (window.location.pathname.startsWith('/remp')) setActivePage('remp');
+      else if (window.location.pathname.startsWith('/bill-audit')) setActivePage('bill-audit');
+      else setActivePage('marketplace');
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -89,7 +93,7 @@ export default function App() {
   const navigateTo = (page) => {
     setActivePage(page);
     if (typeof window !== 'undefined') {
-      const targetPath = page === 'remp' ? '/remp' : '/';
+      const targetPath = page === 'remp' ? '/remp' : page === 'bill-audit' ? '/bill-audit' : '/';
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
       }
@@ -383,6 +387,18 @@ export default function App() {
                 <ClipboardList className="h-3.5 w-3.5" />
                 REMP Internal: BPO &amp; PM ({rempInternalLeads.length})
               </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('bill-audit')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                  activePage === 'bill-audit'
+                    ? 'bg-rose-600 text-white shadow-xs'
+                    : 'text-rose-800 hover:bg-white/70'
+                }`}
+              >
+                <Wifi className="h-3.5 w-3.5" />
+                Bill Audit (/bill-audit)
+              </button>
             </div>
 
             <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 font-semibold text-indigo-700">
@@ -414,6 +430,10 @@ export default function App() {
             setAllRecords={setResults}
             onLoadSupabaseLeads={handleMergeSupabaseLeads}
             customFields={customFields}
+          />
+        ) : activePage === 'bill-audit' ? (
+          <BillAuditPage
+            onAddAuditedLead={(lead) => setResults((prev) => [lead, ...prev])}
           />
         ) : (
           <>
