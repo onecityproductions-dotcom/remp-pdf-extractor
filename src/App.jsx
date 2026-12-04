@@ -481,7 +481,7 @@ export default function App() {
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                   <Zap className="h-3 w-3 fill-amber-500 text-amber-600" />
-                  11 Verticals
+                  The Five Pillars • 11 Verticals
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-500">

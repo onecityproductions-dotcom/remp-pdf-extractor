@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   Download,
+  Flame,
   Mail,
   Plus,
   Send,
@@ -10,6 +11,7 @@ import {
   UserCheck,
   Webhook,
 } from 'lucide-react';
+import IceBreakerModal from './IceBreakerModal';
 
 const STORAGE_KEY = 'remp_partner_reps_v1';
 
@@ -45,6 +47,7 @@ export default function PartnerHandoffBar({
   const [newRepWebhook, setNewRepWebhook] = useState('');
   const [copiedBatch, setCopiedBatch] = useState(false);
   const [isPushingWebhook, setIsPushingWebhook] = useState(false);
+  const [showIceBreaker, setShowIceBreaker] = useState(false);
 
   useEffect(() => {
     try {
@@ -237,6 +240,15 @@ export default function PartnerHandoffBar({
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            onClick={() => setShowIceBreaker(true)}
+            disabled={targetRecords.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:opacity-95 disabled:opacity-50"
+          >
+            <Flame className="h-3.5 w-3.5" />
+            Ice Breaker Warm-Up
+          </button>
+          <button
+            type="button"
             onClick={onAssignAndUpdate}
             disabled={isUpdating || targetRecords.length === 0}
             className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
@@ -284,6 +296,18 @@ export default function PartnerHandoffBar({
           </button>
         </div>
       </div>
+
+      <IceBreakerModal
+        isOpen={showIceBreaker}
+        onClose={() => setShowIceBreaker(false)}
+        deskKey={deskKey}
+        records={targetRecords}
+        onMarkWarmed={async () => {
+          setTargetStatus('audit_invited');
+          await onAssignAndUpdate();
+        }}
+        onStatusMessage={onStatusMessage}
+      />
     </div>
   );
 }
