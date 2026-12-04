@@ -147,3 +147,81 @@ alter table public.remp_extracted_records
   add column if not exists telecom_status text not null default 'unpitched',
   add column if not exists telecom_audit_data jsonb not null default '{}'::jsonb,
   add column if not exists telecom_consent_at timestamptz;
+
+
+-- 6. New-Mover Trigger Engine & Multi-Vertical Routing (Separated Tables)
+create table if not exists public.new_movers (
+  id uuid primary key default gen_random_uuid(),
+  property_address text not null,
+  city text default '',
+  state text default 'FL',
+  zip_code text default '',
+  county text default '',
+  resident_name text default '',
+  closing_date date not null,
+  transaction_type text not null default 'sale',
+  sale_price numeric default 0,
+  sq_ft integer default 0,
+  lot_size numeric default 0,
+  has_pool boolean not null default false,
+  phone text,
+  email text,
+  dnc_status text not null default 'pending',
+  vertical_tags text[] not null default '{}',
+  routing_status text not null default 'raw',
+  source_file text default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (property_address, closing_date)
+);
+
+alter table public.new_movers enable row level security;
+
+drop policy if exists "Allow anon read/write on new_movers" on public.new_movers;
+create policy "Allow anon read/write on new_movers"
+  on public.new_movers
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+create table if not exists public.vertical_buyers (
+  id uuid primary key default gen_random_uuid(),
+  buyer_name text not null,
+  vertical_tag text not null,
+  zip_codes text[] not null default '{}',
+  webhook_url text not null,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.vertical_buyers enable row level security;
+
+drop policy if exists "Allow anon read/write on vertical_buyers" on public.vertical_buyers;
+create policy "Allow anon read/write on vertical_buyers"
+  on public.vertical_buyers
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+create table if not exists public.lead_deliveries (
+  id uuid primary key default gen_random_uuid(),
+  mover_id uuid references public.new_movers(id) on delete cascade,
+  buyer_id uuid references public.vertical_buyers(id) on delete set null,
+  destination_name text not null,
+  vertical_tag text not null default '',
+  delivery_status text not null default 'sent',
+  response_code integer,
+  delivered_at timestamptz not null default now()
+);
+
+alter table public.lead_deliveries enable row level security;
+
+drop policy if exists "Allow anon read/write on lead_deliveries" on public.lead_deliveries;
+create policy "Allow anon read/write on lead_deliveries"
+  on public.lead_deliveries
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);

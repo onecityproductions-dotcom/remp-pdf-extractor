@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, ClipboardList, CreditCard, Database, FileSpreadsheet, Smartphone, Sparkles, Store, Sun, Wifi, Zap } from 'lucide-react';
+import { Building2, ClipboardList, CreditCard, Database, FileSpreadsheet, Home, Smartphone, Sparkles, Store, Sun, Wifi, Zap } from 'lucide-react';
 import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
@@ -11,6 +11,7 @@ import TelecomDeskPage from './components/TelecomDeskPage';
 import SolarDeskPage from './components/SolarDeskPage';
 import MerchantDeskPage from './components/MerchantDeskPage';
 import VerizonCheckPage from './components/VerizonCheckPage';
+import NewMoversPage from './components/NewMoversPage';
 import { getIndustryById } from './config/industries';
 import {
   fetchExistingPropertyAddresses,
@@ -167,6 +168,7 @@ export default function App() {
     if (window.location.pathname.startsWith('/solar')) return 'solar';
     if (window.location.pathname.startsWith('/pos-audit')) return 'pos-audit';
     if (window.location.pathname.startsWith('/merchant')) return 'merchant';
+    if (window.location.pathname.startsWith('/new-movers')) return 'new-movers';
     if (window.location.pathname.startsWith('/verizon-check')) return 'verizon-check';
     if (window.location.pathname.startsWith('/bill-audit')) return 'bill-audit';
     return 'marketplace';
@@ -180,6 +182,7 @@ export default function App() {
       else if (window.location.pathname.startsWith('/solar')) setActivePage('solar');
       else if (window.location.pathname.startsWith('/pos-audit')) setActivePage('pos-audit');
       else if (window.location.pathname.startsWith('/merchant')) setActivePage('merchant');
+      else if (window.location.pathname.startsWith('/new-movers')) setActivePage('new-movers');
       else if (window.location.pathname.startsWith('/verizon-check')) setActivePage('verizon-check');
       else if (window.location.pathname.startsWith('/bill-audit')) setActivePage('bill-audit');
       else setActivePage('marketplace');
@@ -204,6 +207,8 @@ export default function App() {
           ? '/merchant'
           : page === 'pos-audit'
           ? '/pos-audit'
+          : page === 'new-movers'
+          ? '/new-movers'
           : page === 'verizon-check'
           ? '/verizon-check'
           : page === 'bill-audit'
@@ -554,6 +559,18 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => navigateTo('new-movers')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                  activePage === 'new-movers'
+                    ? 'bg-sky-600 text-white shadow-xs'
+                    : 'text-sky-800 hover:bg-white/70'
+                }`}
+              >
+                <Home className="h-3.5 w-3.5" />
+                New Movers
+              </button>
+              <button
+                type="button"
                 onClick={() => navigateTo('bill-audit')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
                   activePage === 'bill-audit' || activePage === 'solar-audit' || activePage === 'pos-audit'
@@ -625,6 +642,8 @@ export default function App() {
             onLoadSupabaseLeads={handleMergeSupabaseLeads}
             onOpenPosAudit={() => navigateTo('pos-audit')}
           />
+        ) : activePage === 'new-movers' ? (
+          <NewMoversPage />
         ) : activePage === 'bill-audit' || activePage === 'solar-audit' || activePage === 'pos-audit' ? (
           <BillAuditPage
             initialMode={
