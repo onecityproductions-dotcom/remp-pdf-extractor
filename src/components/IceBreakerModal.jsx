@@ -1,38 +1,94 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
+  Download,
+  ExternalLink,
   Flame,
   Mail,
   MessageSquare,
+  Phone,
   Send,
   Sparkles,
   Webhook,
   X,
 } from 'lucide-react';
+import Papa from 'papaparse';
 
 const WEBHOOK_STORAGE_KEY = 'remp_icebreaker_webhook_v1';
+const GMAIL_STORAGE_KEY = 'remp_icebreaker_gmail_v1';
 
 const PILLAR_TEMPLATES = {
   telecom: {
-    label: 'Telecom / Verizon Pillar',
+    label: 'Telecom / Verizon (Default)',
     subject: 'Quick question about {{address}} wireless & internet rates',
     sms: `Hey {{first_name}}, quick question — most {{city}} owners we talk to are overpaying $15–$30/line on wireless/internet (or risking downtime without 5G backup). We're running free Verizon rate & 5G checks this week with switcher credits. Want me to send your numbers for {{address}}?`,
     email: `Hi {{first_name}},\n\nQuick question — most homeowners and businesses around {{city}} don't realize they're overpaying $15–$30/line every month on wireless and internet, or running without 5G failover when their main line drops.\n\nWe're running complimentary Verizon 5G / Fiber availability & rate checks this week (plus up to $1,500 in switching credits for qualifying accounts).\n\nWould you like our specialist to run a quick check for {{address}} before calling?\n\nBest,\nConnectivity Concierge`,
   },
+  'B2B Field-Crew & Storefront': {
+    label: 'Telecom: B2B Field-Crew & POS Failover',
+    subject: 'Field crew lines & POS backup internet for {{company}}',
+    sms: `Hey {{first_name}}, quick question for {{company}} — most contractors & storefronts in {{city}} pay way too much per crew line or lose card sales when store internet drops. We can get 3+ field lines as low as $25–$30/line + $10–$30/mo 5G POS backup. Want a quick quote for {{address}}?`,
+    email: `Hi {{first_name}},\n\nMost contractors and retail storefronts we speak with around {{city}} run into two headaches: overpaying on 3+ field-crew cell lines, or losing Toast/Square/Clover card sales whenever their primary internet glitches.\n\nWith direct Verizon Business pricing, qualifying businesses get My Biz Plan rates as low as $25–$30/line (plus up to $1,500 in switching credits) and $10–$30/mo 5G Business Backup Internet.\n\nWant me to send a 60-second comparison for {{company}} at {{address}} before a rep calls?\n\nBest,\nBusiness Connectivity Desk`,
+  },
+  'New Mover Fiber Leads': {
+    label: 'Telecom: Move-In / New Homeowner Wi-Fi',
+    subject: 'Internet & 5G check before move-in at {{address}}',
+    sms: `Hi {{first_name}}! Congrats on the move to {{address}}. Most new movers get stuck waiting days for cable installs or paying promo traps. Want us to check Verizon 5G Home / Fios availability + move-in switcher credits for your new address?`,
+    email: `Hi {{first_name}},\n\nCongratulations on your upcoming move to {{address}} in {{city}}!\n\nMost new residents run into delayed cable installs or surprise rate hikes in month 13. We're offering a complimentary Move-In Connectivity Check to verify Verizon 5G Home / Fios speeds at {{address}} and lock in move-in bundle pricing + switcher credits.\n\nReply "CHECK" and I'll have our concierge send your address options before move-in day.\n\nBest,\nMove-In Connectivity Concierge`,
+  },
   solar: {
-    label: 'Solar & Energy Pillar',
+    label: 'Solar & Energy (Default)',
     subject: 'Rising {{city}} electric rates — quick offset check for {{address}}',
     sms: `Hey {{first_name}}, with Florida utility rates climbing again, most {{city}} homeowners with $180+ electric bills don't realize they can lock in a lower fixed rate + 30% federal tax credit. Want a quick no-pressure solar offset estimate for {{address}}?`,
-    email: `Hi {{first_name}},\n\nWith utility rates climbing across {{city}}, most property owners we speak with are frustrated by unpredictable monthly electric bills — especially when they already have a solid roof or high A/C, pool, or EV usage.\n\nWe're offering a quick, no-pressure solar offset & 30% Federal ITC estimate for {{address}} so you can see if locking in a lower fixed payment makes sense.\n\nReply "YES" if you'd like us to send the breakdown before our rep reaches out.\n\nBest,\nSolar Advisory Team`,
+    email: `Hi {{first_name}},\n\nWith utility rates climbing across {{city}}, most property owners we speak with are frustrated by unpredictable monthly electric bills.\n\nWe're offering a quick, no-pressure solar offset & 30% Federal ITC estimate for {{address}} so you can see if locking in a lower fixed payment makes sense.\n\nReply "YES" if you'd like us to send the breakdown before our advisor reaches out.\n\nBest,\nSolar Advisory Team`,
+  },
+  'New Roof → Solar Cross-Sell': {
+    label: 'Solar: New Roof Cross-Sell (0-24 Mo)',
+    subject: 'New roof at {{address}} — quick solar savings check',
+    sms: `Hey {{first_name}}, saw {{address}} recently had roof work done! Because you already have a fresh roof (the #1 hurdle for solar), you qualify for the cleanest solar + 30% tax credit offset rates in {{city}}. Want a quick estimate?`,
+    email: `Hi {{first_name}},\n\nBecause {{address}} has a newer roof, you're in the ideal position to lock in a lower fixed electric rate without any re-roofing expense — which is the #1 reason most {{city}} homeowners delay going solar.\n\nWe can run a quick satellite + utility offset check showing your estimated monthly savings and 30% Federal ITC credit for {{address}}.\n\nWant me to send that over before our solar specialist calls?\n\nBest,\nSolar Advisory Team`,
+  },
+  'Commercial Rooftop Solar': {
+    label: 'Solar: Commercial Rooftop (30% ITC + MACRS)',
+    subject: '30% ITC + tax depreciation solar check for {{company}}',
+    sms: `Hi {{first_name}}, quick question for {{company}} at {{address}} — commercial buildings in {{city}} can offset daytime A/C demand with 30% Federal ITC + accelerated depreciation. Want a no-pressure ROI sheet for your roof?`,
+    email: `Hi {{first_name}},\n\nCommercial property owners around {{city}} with flat roofs and high daytime kW demand can currently combine the 30% Federal ITC with accelerated tax depreciation to cut operating overhead.\n\nWould you like a 1-page commercial solar ROI & kW sizing sheet for {{address}} before our commercial advisor reaches out?\n\nBest,\nCommercial Solar Desk`,
   },
   merchant: {
-    label: 'Merchant & POS Pillar',
+    label: 'Merchant & POS (Default)',
     subject: 'Hidden card fees at {{company}} (quick 60-second check)',
     sms: `Hi {{first_name}}, quick heads up — most {{city}} shops lose $300–$1,200/mo in hidden card processing fees and POS outages. We're helping local businesses switch to Zero-Fee POS + Verizon 5G backup. Want to see what {{company}} could save?`,
     email: `Hi {{first_name}},\n\nMost business owners we work with at {{company}} are losing 2.8%–3.5% on every swipe — plus risking lost sales whenever their store internet glitches.\n\nWe're helping local merchants eliminate up to 70% of monthly processing fees with Zero-Fee / Cash-Discount POS options and a $10–$30/mo Verizon 5G POS backup line.\n\nWould you like a 60-second fee comparison for {{company}} before our POS specialist calls?\n\nBest,\nMerchant & POS Desk`,
   },
+  'DBPR Hospitality & Salons': {
+    label: 'Merchant: DBPR Restaurants, Bars & Salons',
+    subject: 'Cutting Toast/Clover/Square card fees at {{company}}',
+    sms: `Hey {{first_name}}, congrats on {{company}}! Most restaurants, bars & salons in {{city}} lose $500–$1,500/mo on card fees + terminal downtime. We offer Zero-Fee POS + 5G backup internet. Want a quick side-by-side for {{company}}?`,
+    email: `Hi {{first_name}},\n\nHospitality and salon owners around {{city}} deal with razor-thin margins, yet most lose 3%+ on every guest tab and risk weekend outages when store Wi-Fi drops.\n\nWe help restaurants, bars, and salons eliminate up to 70% of monthly processing fees (with free POS hardware credits + $10–$30/mo Verizon 5G backup).\n\nWant me to send a quick savings breakdown for {{company}} before our POS specialist calls?\n\nBest,\nHospitality POS Desk`,
+  },
+  'High-Ticket Field Service & Auto': {
+    label: 'Merchant: High-Ticket Auto / HVAC / Roofing',
+    subject: 'Stop losing 3% on $2k–$15k invoices at {{company}}',
+    sms: `Hi {{first_name}}, quick question for {{company}} — paying 3%+ on $3k–$10k auto/service tickets on Square or QuickBooks eats straight into profit. Want to see how local shops cut card fees near zero?`,
+    email: `Hi {{first_name}},\n\nWhen you run $2,000–$15,000 tickets in auto repair, HVAC, or contracting, a 3% card fee quietly costs $60–$450 on every single job.\n\nWe set up high-ticket service shops in {{city}} with compliant Zero-Fee / Dual-Pricing mobile & counter invoicing so you keep 100% of your invoice.\n\nWant a 60-second breakdown for {{company}} before our specialist calls?\n\nBest,\nCommercial POS Desk`,
+  },
 };
+
+function getPresetsForDesk(deskKey) {
+  if (deskKey === 'telecom') {
+    return ['telecom', 'B2B Field-Crew & Storefront', 'New Mover Fiber Leads'];
+  }
+  if (deskKey === 'solar') {
+    return ['solar', 'New Roof → Solar Cross-Sell', 'Commercial Rooftop Solar'];
+  }
+  if (deskKey === 'merchant') {
+    return ['merchant', 'DBPR Hospitality & Salons', 'High-Ticket Field Service & Auto'];
+  }
+  return ['telecom', 'solar', 'merchant'];
+}
 
 function renderTemplate(template, rec) {
   const p = rec.extracted_entities?.target_person ?? {};
@@ -60,11 +116,26 @@ export default function IceBreakerModal({
   onMarkWarmed,
   onStatusMessage,
 }) {
-  const defaults = PILLAR_TEMPLATES[deskKey] || PILLAR_TEMPLATES.telecom;
+  const presetKeys = getPresetsForDesk(deskKey);
+  const firstLeadProfile = records[0]?.meta_data?.profile_id;
+  const initialPreset = PILLAR_TEMPLATES[firstLeadProfile]
+    ? firstLeadProfile
+    : presetKeys[0];
+
+  const [selectedPreset, setSelectedPreset] = useState(initialPreset);
+  const defaults = PILLAR_TEMPLATES[selectedPreset] || PILLAR_TEMPLATES.telecom;
+
   const [channel, setChannel] = useState('both'); // 'sms' | 'email' | 'both'
   const [subject, setSubject] = useState(defaults.subject);
   const [smsBody, setSmsBody] = useState(defaults.sms);
   const [emailBody, setEmailBody] = useState(defaults.email);
+  const [senderGmail, setSenderGmail] = useState(() => {
+    try {
+      return localStorage.getItem(GMAIL_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
   const [webhookUrl, setWebhookUrl] = useState(() => {
     try {
       return localStorage.getItem(WEBHOOK_STORAGE_KEY) || '';
@@ -72,15 +143,21 @@ export default function IceBreakerModal({
       return '';
     }
   });
+  const [gvIndex, setGvIndex] = useState(0);
+  const [gvCopied, setGvCopied] = useState(''); // 'phone' | 'sms' | ''
   const [isSending, setIsSending] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const next = PILLAR_TEMPLATES[deskKey] || PILLAR_TEMPLATES.telecom;
-    setSubject(next.subject);
-    setSmsBody(next.sms);
-    setEmailBody(next.email);
-  }, [deskKey]);
+    const profile = records[0]?.meta_data?.profile_id;
+    const nextKey = PILLAR_TEMPLATES[profile] ? profile : getPresetsForDesk(deskKey)[0];
+    setSelectedPreset(nextKey);
+    const tpl = PILLAR_TEMPLATES[nextKey] || PILLAR_TEMPLATES.telecom;
+    setSubject(tpl.subject);
+    setSmsBody(tpl.sms);
+    setEmailBody(tpl.email);
+    setGvIndex(0);
+  }, [deskKey, isOpen]);
 
   useEffect(() => {
     try {
@@ -90,16 +167,37 @@ export default function IceBreakerModal({
     }
   }, [webhookUrl]);
 
-  const previewRecord = records[0] || {};
+  useEffect(() => {
+    try {
+      localStorage.setItem(GMAIL_STORAGE_KEY, senderGmail);
+    } catch {
+      // ignore
+    }
+  }, [senderGmail]);
+
+  const handleChangePreset = (nextKey) => {
+    setSelectedPreset(nextKey);
+    const tpl = PILLAR_TEMPLATES[nextKey] || PILLAR_TEMPLATES.telecom;
+    setSubject(tpl.subject);
+    setSmsBody(tpl.sms);
+    setEmailBody(tpl.email);
+  };
+
   const renderedLeads = useMemo(
     () =>
       records.map((rec) => {
         const p = rec.extracted_entities?.target_person ?? {};
+        const prop = rec.extracted_entities?.associated_property ?? {};
+        const aff = rec.extracted_entities?.professional_affiliation ?? {};
         return {
           lead_uid: rec.meta_data?.lead_uid,
           full_name: p.full_name || '',
+          first_name: (p.full_name || 'there').trim().split(/\s+/)[0] || 'there',
           phone: p.phone || '',
           email: p.email || '',
+          company: aff.brokerage_or_entity || '',
+          address: prop.street_address || '',
+          city: prop.city || 'Tampa Bay',
           subject: renderTemplate(subject, rec),
           sms_message: renderTemplate(smsBody, rec),
           email_message: renderTemplate(emailBody, rec),
@@ -109,6 +207,8 @@ export default function IceBreakerModal({
   );
 
   if (!isOpen) return null;
+
+  const activeGvLead = renderedLeads[gvIndex] || renderedLeads[0];
 
   const handleCopyAll = async () => {
     const text = renderedLeads
@@ -129,7 +229,31 @@ export default function IceBreakerModal({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleOpenEmail = () => {
+  const handleExportMailMergeCsv = () => {
+    if (renderedLeads.length === 0) return;
+    const rows = renderedLeads.map((l) => ({
+      First_Name: l.first_name,
+      Full_Name: l.full_name,
+      Email: l.email,
+      Phone: l.phone,
+      Company: l.company,
+      Address: l.address,
+      City: l.city,
+      Personalized_Subject: l.subject,
+      Personalized_Email_Body: l.email_message,
+      Personalized_SMS_Body: l.sms_message,
+    }));
+    const csv = Papa.unparse(rows);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `icebreaker-mail-merge-${deskKey}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleOpenGmailWeb = () => {
     const first = renderedLeads[0];
     if (!first) return;
     const bcc = renderedLeads
@@ -137,10 +261,20 @@ export default function IceBreakerModal({
       .map((l) => l.email)
       .filter(Boolean)
       .join(',');
-    const url = `mailto:${encodeURIComponent(first.email || '')}?${
-      bcc ? `bcc=${encodeURIComponent(bcc)}&` : ''
-    }subject=${encodeURIComponent(first.subject)}&body=${encodeURIComponent(first.email_message)}`;
-    window.open(url, '_blank');
+    const authParam = senderGmail.trim() ? `&authuser=${encodeURIComponent(senderGmail.trim())}` : '';
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1${authParam}&to=${encodeURIComponent(
+      first.email || ''
+    )}${bcc ? `&bcc=${encodeURIComponent(bcc)}` : ''}&su=${encodeURIComponent(
+      first.subject
+    )}&body=${encodeURIComponent(first.email_message)}`;
+    window.open(gmailUrl, '_blank');
+  };
+
+  const handleCopyGv = async (type, val) => {
+    if (!val) return;
+    await navigator.clipboard.writeText(val);
+    setGvCopied(type);
+    setTimeout(() => setGvCopied(''), 1500);
   };
 
   const handleLaunchIceBreaker = async () => {
@@ -154,7 +288,9 @@ export default function IceBreakerModal({
           body: JSON.stringify({
             program: 'ice_breaker_warmup',
             pillar: deskKey,
+            preset: selectedPreset,
             channel,
+            sender_gmail: senderGmail.trim() || null,
             triggered_at: new Date().toISOString(),
             lead_count: renderedLeads.length,
             messages: renderedLeads,
@@ -170,7 +306,7 @@ export default function IceBreakerModal({
         type: 'success',
         message: webhookUrl.trim()
           ? `Ice Breaker (${channel.toUpperCase()}) fired via webhook for ${records.length} lead(s) and marked "Audit Invited / Warmed"!`
-          : `Marked ${records.length} lead(s) as "Audit Invited / Warmed" — copy or send your starter messages below before calling!`,
+          : `Marked ${records.length} lead(s) as "Audit Invited / Warmed"!`,
       });
       onClose();
     } catch (err) {
@@ -201,7 +337,7 @@ export default function IceBreakerModal({
                 </span>
               </div>
               <p className="text-xs text-slate-600">
-                Pose the core problem first via SMS/Email so prospects are pre-warmed before your rep calls with the offer.
+                100% free workflow: send from your dedicated Gmail + Google Voice queue, or automate via webhook.
               </p>
             </div>
           </div>
@@ -214,8 +350,39 @@ export default function IceBreakerModal({
           </button>
         </div>
 
-        {/* Channel & Merge Tags */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        {/* Sub-Industry Template Selector & Channel */}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+              Sub-Industry Template Preset
+            </label>
+            <select
+              value={selectedPreset}
+              onChange={(e) => handleChangePreset(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-amber-500 focus:outline-none"
+            >
+              {presetKeys.map((k) => (
+                <option key={k} value={k}>
+                  {PILLAR_TEMPLATES[k].label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+              Dedicated Outreach Gmail (Separate Account)
+            </label>
+            <input
+              type="email"
+              value={senderGmail}
+              onChange={(e) => setSenderGmail(e.target.value)}
+              placeholder="e.g. tampaconcierge@gmail.com"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold">
             {[
               { id: 'both', label: 'SMS + Email' },
@@ -274,7 +441,7 @@ export default function IceBreakerModal({
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
               />
               <textarea
-                rows={5}
+                rows={4}
                 value={emailBody}
                 onChange={(e) => setEmailBody(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
@@ -282,37 +449,83 @@ export default function IceBreakerModal({
             </div>
           )}
 
-          {/* Live Preview */}
-          <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3.5">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase text-indigo-800">
-              <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-              Live Preview (Lead #1: {previewRecord.extracted_entities?.target_person?.full_name || 'Sample Lead'})
-            </div>
-            {(channel === 'sms' || channel === 'both') && (
-              <p className="mb-2 rounded-xl bg-white p-2.5 text-xs text-slate-800 shadow-2xs">
-                <strong>SMS:</strong> {renderTemplate(smsBody, previewRecord)}
-              </p>
-            )}
-            {(channel === 'email' || channel === 'both') && (
-              <div className="rounded-xl bg-white p-2.5 text-xs whitespace-pre-wrap text-slate-800 shadow-2xs">
-                <strong>Subject:</strong> {renderTemplate(subject, previewRecord)}
-                {'\n\n'}
-                {renderTemplate(emailBody, previewRecord)}
+          {/* Free Google Voice Click-to-Copy SMS Queue */}
+          {(channel === 'sms' || channel === 'both') && activeGvLead && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-900">
+                  <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                  Free Google Voice SMS Queue ({gvIndex + 1} of {renderedLeads.length})
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setGvIndex((i) => Math.max(0, i - 1))}
+                    disabled={gvIndex === 0}
+                    className="rounded-lg border border-emerald-200 bg-white p-1 text-emerald-800 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGvIndex((i) => Math.min(renderedLeads.length - 1, i + 1))}
+                    disabled={gvIndex >= renderedLeads.length - 1}
+                    className="rounded-lg border border-emerald-200 bg-white p-1 text-emerald-800 disabled:opacity-40"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                  <a
+                    href="https://voice.google.com/u/0/messages"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                  >
+                    Open Google Voice
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
               </div>
-            )}
-          </div>
+              <div className="rounded-xl bg-white p-2.5 text-xs text-slate-800">
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-slate-900">
+                    {activeGvLead.full_name || 'Lead'} — {activeGvLead.phone || 'No Phone'}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyGv('phone', activeGvLead.phone)}
+                      disabled={!activeGvLead.phone}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                    >
+                      {gvCopied === 'phone' ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                      {gvCopied === 'phone' ? 'Phone Copied' : 'Copy Phone'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyGv('sms', activeGvLead.sms_message)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-amber-600"
+                    >
+                      {gvCopied === 'sms' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {gvCopied === 'sms' ? 'SMS Copied' : 'Copy SMS'}
+                    </button>
+                  </div>
+                </div>
+                <p className="text-slate-600">{activeGvLead.sms_message}</p>
+              </div>
+            </div>
+          )}
 
           {/* Optional Automation Webhook */}
           <div>
             <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-slate-700">
               <Webhook className="h-3.5 w-3.5 text-violet-600" />
-              Optional GHL / Zapier / Make Ice Breaker Webhook URL (auto-sends SMS/Email)
+              Optional Webhook URL (GHL / Zapier / Make — leave blank for free Gmail &amp; Google Voice workflow)
             </label>
             <input
               type="url"
               value={webhookUrl}
               onChange={(e) => setWebhookUrl(e.target.value)}
-              placeholder="https://services.leadconnectorhq.com/hooks/... (leave blank to copy/email manually)"
+              placeholder="https://services.leadconnectorhq.com/hooks/..."
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-violet-500 focus:outline-none"
             />
           </div>
@@ -320,23 +533,32 @@ export default function IceBreakerModal({
 
         {/* Footer Actions */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={handleCopyAll}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? 'Copied Personalized Batch' : 'Copy Personalized Batch'}
+              {copied ? 'Copied Batch' : 'Copy Batch'}
+            </button>
+            <button
+              type="button"
+              onClick={handleExportMailMergeCsv}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Mail-Merge CSV
             </button>
             {(channel === 'email' || channel === 'both') && (
               <button
                 type="button"
-                onClick={handleOpenEmail}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                onClick={handleOpenGmailWeb}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100"
               >
                 <Mail className="h-3.5 w-3.5" />
-                Open Email Draft
+                Open in Gmail Web
+                <ExternalLink className="h-3 w-3" />
               </button>
             )}
           </div>
@@ -351,7 +573,7 @@ export default function IceBreakerModal({
             {isSending
               ? 'Launching...'
               : webhookUrl.trim()
-              ? 'Send Ice Breaker & Mark Warmed'
+              ? 'Send via Webhook & Mark Warmed'
               : 'Mark Leads Warmed (Audit Invited)'}
           </button>
         </div>
