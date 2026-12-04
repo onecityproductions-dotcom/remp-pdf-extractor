@@ -25,55 +25,55 @@ const PILLAR_TEMPLATES = {
     label: 'Telecom / Verizon (Default)',
     subject: 'Quick question about {{address}} wireless & internet rates',
     sms: `Hey {{first_name}}, quick question — most {{city}} owners we talk to are overpaying $15–$30/line on wireless/internet (or risking downtime without 5G backup). We're running free Verizon rate & 5G checks this week with switcher credits. Want me to send your numbers for {{address}}?`,
-    email: `Hi {{first_name}},\n\nQuick question — most homeowners and businesses around {{city}} don't realize they're overpaying $15–$30/line every month on wireless and internet, or running without 5G failover when their main line drops.\n\nWe're running complimentary Verizon 5G / Fiber availability & rate checks this week (plus up to $1,500 in switching credits for qualifying accounts).\n\nWould you like our specialist to run a quick check for {{address}} before calling?\n\nBest,\nBridgePoint Concierge`,
+    email: `Hi {{first_name}},\n\nQuick question — most homeowners and businesses around {{city}} don't realize they're overpaying $15–$30/line every month on wireless and internet, or running without 5G failover when their main line drops.\n\nWe're running complimentary Verizon 5G / Fiber availability & rate checks this week (plus up to $1,500 in switching credits for qualifying accounts).\n\nWould you like our specialist to run a quick check for {{address}} before calling?\n\nBest,\nBridgePoint Concierge\n(813) 616-2920`,
   },
   'B2B Field-Crew & Storefront': {
     label: 'Telecom: B2B Field-Crew & POS Failover',
     subject: 'Field crew lines & POS backup internet for {{company}}',
     sms: `Hey {{first_name}}, quick question for {{company}} — most contractors & storefronts in {{city}} pay way too much per crew line or lose card sales when store internet drops. We can get 3+ field lines as low as $25–$30/line + $10–$30/mo 5G POS backup. Want a quick quote for {{address}}?`,
-    email: `Hi {{first_name}},\n\nMost contractors and retail storefronts we speak with around {{city}} run into two headaches: overpaying on 3+ field-crew cell lines, or losing Toast/Square/Clover card sales whenever their primary internet glitches.\n\nWith direct Verizon Business pricing, qualifying businesses get My Biz Plan rates as low as $25–$30/line (plus up to $1,500 in switching credits) and $10–$30/mo 5G Business Backup Internet.\n\nWant me to send a 60-second comparison for {{company}} at {{address}} before a rep calls?\n\nBest,\nBridgePoint Concierge`,
+    email: `Hi {{first_name}},\n\nMost contractors and retail storefronts we speak with around {{city}} run into two headaches: overpaying on 3+ field-crew cell lines, or losing Toast/Square/Clover card sales whenever their primary internet glitches.\n\nWith direct Verizon Business pricing, qualifying businesses get My Biz Plan rates as low as $25–$30/line (plus up to $1,500 in switching credits) and $10–$30/mo 5G Business Backup Internet.\n\nWant me to send a 60-second comparison for {{company}} at {{address}} before a rep calls?\n\nBest,\nBridgePoint Concierge\n(813) 616-2920`,
   },
   'New Mover Fiber Leads': {
     label: 'Telecom: Move-In / New Homeowner Wi-Fi',
     subject: 'Internet & 5G check before move-in at {{address}}',
     sms: `Hi {{first_name}}! Congrats on the move to {{address}}. Most new movers get stuck waiting days for cable installs or paying promo traps. Want us to check Verizon 5G Home / Fios availability + move-in switcher credits for your new address?`,
-    email: `Hi {{first_name}},\n\nCongratulations on your upcoming move to {{address}} in {{city}}!\n\nMost new residents run into delayed cable installs or surprise rate hikes in month 13. We're offering a complimentary Move-In Connectivity Check to verify Verizon 5G Home / Fios speeds at {{address}} and lock in move-in bundle pricing + switcher credits.\n\nReply "CHECK" and I'll have our concierge send your address options before move-in day.\n\nBest,\nBridgePoint Concierge`,
+    email: `Hi {{first_name}},\n\nCongratulations on your upcoming move to {{address}} in {{city}}!\n\nMost new residents run into delayed cable installs or surprise rate hikes in month 13. We're offering a complimentary Move-In Connectivity Check to verify Verizon 5G Home / Fios speeds at {{address}} and lock in move-in bundle pricing + switcher credits.\n\nReply "CHECK" and I'll have our concierge send your address options before move-in day.\n\nBest,\nBridgePoint Concierge\n(813) 616-2920`,
   },
   solar: {
     label: 'Solar & Energy (Default)',
     subject: 'Rising {{city}} electric rates — quick offset check for {{address}}',
     sms: `Hey {{first_name}}, with utility rates climbing again, most {{city}} homeowners with $180+ electric bills don't realize they can lock in a lower fixed rate + 30% federal tax credit. Want a quick no-pressure solar offset estimate for {{address}}?`,
-    email: `Hi {{first_name}},\n\nWith utility rates climbing across {{city}}, most property owners we speak with are frustrated by unpredictable monthly electric bills.\n\nWe're offering a quick, no-pressure solar offset & 30% Federal ITC estimate for {{address}} so you can see if locking in a lower fixed payment makes sense.\n\nReply "YES" if you'd like us to send the breakdown before our advisor reaches out.\n\nBest,\nBridgePoint Concierge`,
+    email: `Hi {{first_name}},\n\nWith utility rates climbing across {{city}}, most property owners we speak with are frustrated by unpredictable monthly electric bills.\n\nWe're offering a quick, no-pressure solar offset & 30% Federal ITC estimate for {{address}} so you can see if locking in a lower fixed payment makes sense.\n\nReply "YES" if you'd like us to send the breakdown before our advisor reaches out.\n\nBest,\nBridgePoint Concierge\n(813) 616-2920`,
   },
   'New Roof → Solar Cross-Sell': {
     label: 'Solar: New Roof Cross-Sell (0-24 Mo)',
     subject: 'New roof at {{address}} — quick solar savings check',
     sms: `Hey {{first_name}}, saw {{address}} recently had roof work done! Because you already have a fresh roof (the #1 hurdle for solar), you qualify for the cleanest solar + 30% tax credit offset rates in {{city}}. Want a quick estimate?`,
-    email: `Hi {{first_name}},\n\nBecause {{address}} has a newer roof, you're in the ideal position to lock in a lower fixed electric rate without any re-roofing expense — which is the #1 reason most {{city}} homeowners delay going solar.\n\nWe can run a quick satellite + utility offset check showing your estimated monthly savings and 30% Federal ITC credit for {{address}}.\n\nWant me to send that over before our solar specialist calls?\n\nBest,\nBridgePoint Concierge`,
+    email: `Hi {{first_name}},\n\nBecause {{address}} has a newer roof, you're in the ideal position to lock in a lower fixed electric rate without any re-roofing expense — which is the #1 reason most {{city}} homeowners delay going solar.\n\nWe can run a quick satellite + utility offset check showing your estimated monthly savings and 30% Federal ITC credit for {{address}}.\n\nWant me to send that over before our solar specialist calls?\n\nBest,\nBridgePoint Concierge\n(813) 616-2920`,
   },
   'Commercial Rooftop Solar': {
     label: 'Solar: Commercial Rooftop (30% ITC + MACRS)',
     subject: '30% ITC + tax depreciation solar check for {{company}}',
     sms: `Hi {{first_name}}, quick question for {{company}} at {{address}} — commercial buildings in {{city}} can offset daytime A/C demand with 30% Federal ITC + accelerated depreciation. Want a no-pressure ROI sheet for your roof?`,
-    email: `Hi {{first_name}},\n\nCommercial property owners around {{city}} with flat roofs and high daytime kW demand can currently combine the 30% Federal ITC with accelerated tax depreciation to cut operating overhead.\n\nWould you like a 1-page commercial solar ROI & kW sizing sheet for {{address}} before our commercial advisor reaches out?\n\nBest,\nBridgePoint Concierge`,
+    email: `Hi {{first_name}},\n\nCommercial property owners around {{city}} with flat roofs and high daytime kW demand can currently combine the 30% Federal ITC with accelerated tax depreciation to cut operating overhead.\n\nWould you like a 1-page commercial solar ROI & kW sizing sheet for {{address}} before our commercial advisor reaches out?\n\nBest,\nBridgePoint Concierge\n(813) 616-2920`,
   },
   merchant: {
     label: 'Merchant & POS (Default)',
     subject: 'Hidden card fees at {{company}} (quick 60-second check)',
     sms: `Hi {{first_name}}, quick heads up — most {{city}} shops lose $300–$1,200/mo in hidden card processing fees and POS outages. We're helping local businesses switch to Zero-Fee POS + Verizon 5G backup. Want to see what {{company}} could save?`,
-    email: `Hi {{first_name}},\n\nMost business owners we work with at {{company}} are losing 2.8%–3.5% on every swipe — plus risking lost sales whenever their store internet glitches.\n\nWe're helping local merchants eliminate up to 70% of monthly processing fees with Zero-Fee / Cash-Discount POS options and a $10–$30/mo Verizon 5G POS backup line.\n\nWould you like a 60-second fee comparison for {{company}} before our POS specialist calls?\n\nBest,\nBridgePoint Concierge`,
+    email: `Hi {{first_name}},\n\nMost business owners we work with at {{company}} are losing 2.8%–3.5% on every swipe — plus risking lost sales whenever their store internet glitches.\n\nWe're helping local merchants eliminate up to 70% of monthly processing fees with Zero-Fee / Cash-Discount POS options and a $10–$30/mo Verizon 5G POS backup line.\n\nWould you like a 60-second fee comparison for {{company}} before our POS specialist calls?\n\nBest,\nBridgePoint Concierge\n(813) 616-2920`,
   },
   'DBPR Hospitality & Salons': {
     label: 'Merchant: DBPR Restaurants, Bars & Salons',
     subject: 'Cutting Toast/Clover/Square card fees at {{company}}',
     sms: `Hey {{first_name}}, congrats on {{company}}! Most restaurants, bars & salons in {{city}} lose $500–$1,500/mo on card fees + terminal downtime. We offer Zero-Fee POS + 5G backup internet. Want a quick side-by-side for {{company}}?`,
-    email: `Hi {{first_name}},\n\nHospitality and salon owners around {{city}} deal with razor-thin margins, yet most lose 3%+ on every guest tab and risk weekend outages when store Wi-Fi drops.\n\nWe help restaurants, bars, and salons eliminate up to 70% of monthly processing fees (with free POS hardware credits + $10–$30/mo Verizon 5G backup).\n\nWant me to send a quick savings breakdown for {{company}} before our POS specialist calls?\n\nBest,\nBridgePoint Concierge`,
+    email: `Hi {{first_name}},\n\nHospitality and salon owners around {{city}} deal with razor-thin margins, yet most lose 3%+ on every guest tab and risk weekend outages when store Wi-Fi drops.\n\nWe help restaurants, bars, and salons eliminate up to 70% of monthly processing fees (with free POS hardware credits + $10–$30/mo Verizon 5G backup).\n\nWant me to send a quick savings breakdown for {{company}} before our POS specialist calls?\n\nBest,\nBridgePoint Concierge\n(813) 616-2920`,
   },
   'High-Ticket Field Service & Auto': {
     label: 'Merchant: High-Ticket Auto / HVAC / Roofing',
     subject: 'Stop losing 3% on $2k–$15k invoices at {{company}}',
     sms: `Hi {{first_name}}, quick question for {{company}} — paying 3%+ on $3k–$10k auto/service tickets on Square or QuickBooks eats straight into profit. Want to see how local shops cut card fees near zero?`,
-    email: `Hi {{first_name}},\n\nWhen you run $2,000–$15,000 tickets in auto repair, HVAC, or contracting, a 3% card fee quietly costs $60–$450 on every single job.\n\nWe set up high-ticket service shops in {{city}} with compliant Zero-Fee / Dual-Pricing mobile & counter invoicing so you keep 100% of your invoice.\n\nWant a 60-second breakdown for {{company}} before our specialist calls?\n\nBest,\nBridgePoint Concierge`,
+    email: `Hi {{first_name}},\n\nWhen you run $2,000–$15,000 tickets in auto repair, HVAC, or contracting, a 3% card fee quietly costs $60–$450 on every single job.\n\nWe set up high-ticket service shops in {{city}} with compliant Zero-Fee / Dual-Pricing mobile & counter invoicing so you keep 100% of your invoice.\n\nWant a 60-second breakdown for {{company}} before our specialist calls?\n\nBest,\nBridgePoint Concierge\n(813) 616-2920`,
   },
 };
 
@@ -475,12 +475,12 @@ export default function IceBreakerModal({
                     <ChevronRight className="h-3.5 w-3.5" />
                   </button>
                   <a
-                    href="https://voice.google.com/u/0/messages"
+                    href="https://voice.google.com/messages"
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
                   >
-                    Open Google Voice
+                    Open Google Voice (813-616-2920)
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
