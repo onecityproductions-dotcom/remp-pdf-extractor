@@ -75,6 +75,30 @@ const PILLAR_TEMPLATES = {
     sms: `Hi {{first_name}}, quick question for {{company}} — paying 3%+ on $3k–$10k auto/service tickets on Square or QuickBooks eats straight into profit. Want to see how local shops cut card fees near zero?`,
     email: `Hi {{first_name}},\n\nWhen you run $2,000–$15,000 tickets in auto repair, HVAC, or contracting, a 3% card fee quietly costs $60–$450 on every single job.\n\nWe set up high-ticket service shops in {{city}} with compliant Zero-Fee / Dual-Pricing mobile & counter invoicing so you keep 100% of your invoice.\n\nWant a 60-second breakdown for {{company}} before our specialist calls?\n\nBest,\nBridgePoint Concierge\n(813) 616-2920`,
   },
+  'BPO & REO Sources': {
+    label: 'REMP: Direct BPO & REO Asset Managers',
+    subject: '24-hr Tampa Bay BPO / REO coverage for {{address}}',
+    sms: `Hi {{first_name}}, licensed FL Broker with REMP covering Hillsborough, Pinellas & Pasco. Saw the filing on {{address}} ({{company}}) — if you need fast 24-hr Exterior/Interior BPOs or direct REO disposition with no AMC delays, what's the best email for valuation requests?`,
+    email: `Hi {{first_name}},\n\nI'm a licensed Florida Broker with Real Estate Management Partners (REMP) covering Tampa Bay (Hillsborough, Pinellas & Pasco).\n\nI saw the recent filing on {{address}} (${'{{company}}'}). If your team needs fast, accurate 24-hour Exterior or Interior BPOs—or full REO asset management & disposition—we handle these directly with no AMC delays.\n\nHappy to send over a sample BPO package today. What is the best email for valuation requests?\n\nBest,\nReal Estate Management Partners (REMP)`,
+  },
+  'Absentee Homeowner': {
+    label: 'REMP: Out-of-State / Absentee Property Mgmt',
+    subject: 'Property management & rental review for {{address}}',
+    sms: `Hi {{first_name}}, reaching out from Real Estate Management Partners (REMP) regarding {{address}}. Since you own from out of area, wanted to see if you're happy with your current rental/management performance or open to a quick 5-min market review?`,
+    email: `Hi {{first_name}},\n\nI'm reaching out from Real Estate Management Partners (REMP) regarding your property at {{address}}.\n\nBecause you own the home from out of area, I wanted to see if you're happy with your current management and rental performance—we specialize in hands-free property management with full tenant screening, maintenance oversight, and transparent owner reporting.\n\nWould you be open to a quick 5-minute rental market & management review this week?\n\nBest,\nReal Estate Management Partners (REMP)`,
+  },
+  real_estate: {
+    label: 'Real Estate: Probate / Pre-Foreclosure / Stale Listing',
+    subject: 'Options for {{address}} (as-is cash or full market listing)',
+    sms: `Hi {{first_name}}, quick question regarding {{address}} — whether you're looking for a fast as-is closing, probate/foreclosure options, or a full-market rental/listing plan, would you be open to a no-pressure dual valuation?`,
+    email: `Hi {{first_name}},\n\nReaching out regarding the property at {{address}} in {{city}}.\n\nMost owners dealing with an estate, pre-foreclosure timeline, or a listing that's been sitting don't realize they can compare a fast, as-is cash offer side-by-side with a full retail listing or rent-while-you-wait strategy.\n\nWould you like us to send over a quick dual valuation for {{address}} before we connect by phone?\n\nBest,\nReal Estate Advisory Desk`,
+  },
+  loans: {
+    label: 'Loans & Mortgage: Refi / DSCR / Business Working Capital',
+    subject: 'Rate & working capital options for {{company}} / {{address}}',
+    sms: `Hi {{first_name}}, quick question — with rates shifting and business/DSCR guidelines opening up, are you open to a quick 2-minute second look on lowering your payment or unlocking working capital for {{company}}?`,
+    email: `Hi {{first_name}},\n\nMany property owners and business principals at {{company}} are currently locked into high-rate notes, short-term MCA advances, or stalled loan files.\n\nWe run quick, no-obligation second-look comparisons for Residential/DSCR Refi, SBA/Equipment financing, and working capital lines so you can see if a lower monthly payment or consolidation is available.\n\nReply "RATES" if you'd like us to run the numbers before our loan specialist calls.\n\nBest,\nLending & Capital Desk`,
+  },
 };
 
 function getPresetsForDesk(deskKey) {
@@ -87,7 +111,13 @@ function getPresetsForDesk(deskKey) {
   if (deskKey === 'merchant') {
     return ['merchant', 'DBPR Hospitality & Salons', 'High-Ticket Field Service & Auto'];
   }
-  return ['telecom', 'solar', 'merchant'];
+  if (deskKey === 'remp') {
+    return ['BPO & REO Sources', 'Absentee Homeowner', 'real_estate'];
+  }
+  if (deskKey === 'marketplace') {
+    return ['real_estate', 'loans', 'BPO & REO Sources', 'Absentee Homeowner'];
+  }
+  return ['real_estate', 'loans', 'telecom', 'solar', 'merchant'];
 }
 
 function renderTemplate(template, rec) {

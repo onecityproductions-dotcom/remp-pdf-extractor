@@ -8,6 +8,7 @@ import {
   Copy,
   Database,
   Download,
+  Flame,
   Home,
   Loader2,
   Mail,
@@ -28,6 +29,7 @@ import {
   pushRecordsToSupabase,
 } from '../lib/supabaseClient';
 import { exportRecordsToCsv } from '../utils/csvExport';
+import IceBreakerModal from './IceBreakerModal';
 
 export default function RempInternalPage({
   rempRecords,
@@ -73,6 +75,7 @@ export default function RempInternalPage({
     notes: '',
   });
   const [pitchModal, setPitchModal] = useState(null);
+  const [showIceBreaker, setShowIceBreaker] = useState(false);
   const [copiedPitch, setCopiedPitch] = useState(false);
 
   const bpoCount = useMemo(
@@ -603,6 +606,16 @@ export default function RempInternalPage({
             <button
               type="button"
               disabled={filteredRecords.length === 0}
+              onClick={() => setShowIceBreaker(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:opacity-95 disabled:opacity-50"
+            >
+              <Flame className="h-3.5 w-3.5" />
+              Ice Breaker Warm-Up ({filteredRecords.length})
+            </button>
+
+            <button
+              type="button"
+              disabled={filteredRecords.length === 0}
               onClick={() => exportRecordsToCsv(filteredRecords, customFieldNames)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
             >
@@ -1028,6 +1041,23 @@ export default function RempInternalPage({
           </div>
         </div>
       )}
+      <IceBreakerModal
+        isOpen={showIceBreaker}
+        onClose={() => setShowIceBreaker(false)}
+        deskKey="remp"
+        records={filteredRecords}
+        onMarkWarmed={async (list) => {
+          const uids = new Set(list.map((r) => r.meta_data?.lead_uid).filter(Boolean));
+          setAllRecords((prev) =>
+            prev.map((r) =>
+              uids.has(r.meta_data?.lead_uid)
+                ? { ...r, meta_data: { ...r.meta_data, telecom_status: 'audit_invited' } }
+                : r
+            )
+          );
+        }}
+        onStatusMessage={setStatusBanner}
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   Code2,
   Database,
   Download,
+  Flame,
   Loader2,
   RefreshCw,
   Search,
@@ -20,6 +21,7 @@ import {
   pushRecordsToSupabase,
 } from '../lib/supabaseClient';
 import { exportRecordsToCsv } from '../utils/csvExport';
+import IceBreakerModal from './IceBreakerModal';
 
 export default function CompletedLeadsPanel({
   completedRecords,
@@ -40,6 +42,7 @@ export default function CompletedLeadsPanel({
   const [isSyncing, setIsSyncing] = useState(false);
   const [isLoadingSupabase, setIsLoadingSupabase] = useState(false);
   const [syncStatus, setSyncStatus] = useState(null);
+  const [showIceBreaker, setShowIceBreaker] = useState(false);
 
   // CRM Webhook Destination state
   const [buyerName, setBuyerName] = useState(() => localStorage.getItem('remp_crm_buyer') || '');
@@ -326,6 +329,16 @@ export default function CompletedLeadsPanel({
               Clear Vault
             </button>
           )}
+
+          <button
+            type="button"
+            disabled={filteredRecords.length === 0}
+            onClick={() => setShowIceBreaker(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 px-3.5 py-2 text-sm font-extrabold text-white shadow-xs transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Flame className="h-4 w-4" />
+            Ice Breaker ({filteredRecords.length})
+          </button>
 
           <button
             type="button"
@@ -666,6 +679,23 @@ export default function CompletedLeadsPanel({
           </div>
         </div>
       )}
+      <IceBreakerModal
+        isOpen={showIceBreaker}
+        onClose={() => setShowIceBreaker(false)}
+        deskKey="marketplace"
+        records={filteredRecords}
+        onMarkWarmed={async (list) => {
+          const uids = new Set(list.map((r) => r.meta_data?.lead_uid).filter(Boolean));
+          setAllRecords((prev) =>
+            prev.map((r) =>
+              uids.has(r.meta_data?.lead_uid)
+                ? { ...r, meta_data: { ...r.meta_data, telecom_status: 'audit_invited' } }
+                : r
+            )
+          );
+        }}
+        onStatusMessage={setSyncStatus}
+      />
     </section>
   );
 }
