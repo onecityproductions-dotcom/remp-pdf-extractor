@@ -78,7 +78,16 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
       fullName = [first, last].filter(Boolean).join(' ');
     }
     const email = pickField(row, ['email', 'emailaddress', 'owneremail', 'agentemail', 'listingagentemail']);
-    const phone = pickField(row, ['phone', 'phonenumber', 'mobile', 'cell', 'telephone', 'listingagentphone']);
+    const phone = pickField(row, [
+      'phone',
+      'phonenumber',
+      'primaryphonenumber',
+      'secondaryphonenumber',
+      'mobile',
+      'cell',
+      'telephone',
+      'listingagentphone',
+    ]);
 
     const streetAddress = pickField(row, [
       'streetaddress',
@@ -89,12 +98,14 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
       'siteaddr',
       'propaddr',
       'locationaddress',
+      'locationstreetaddress',
       'principaladdress',
       'physstreet',
     ]);
     const city = pickField(row, ['city', 'sitecity', 'propertycity', 'situscity', 'locationcity', 'physcity']);
-    const state = pickField(row, ['state', 'sitestate', 'propertystate', 'situsstate', 'locationstate', 'physstate']) || 'FL';
-    const zipCode = pickField(row, ['zip', 'zipcode', 'sitezip', 'propertyzip', 'postalcode', 'locationzip', 'physzip']);
+    const state =
+      pickField(row, ['state', 'sitestate', 'propertystate', 'situsstate', 'locationstate', 'locationstatecode', 'physstate']) || 'FL';
+    const zipCode = pickField(row, ['zip', 'zipcode', 'sitezip', 'propertyzip', 'postalcode', 'locationzip', 'locationzipcode', 'physzip']);
 
     const mailingAddress = pickField(row, [
       'mailingaddress',
@@ -120,7 +131,7 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     const monthlyCardVolume = pickField(row, ['monthlycardvolume', 'cardvolume', 'monthlyvolume', 'processingvolume']);
     const currentProcessor = pickField(row, ['currentprocessor', 'processor', 'pos', 'possystem']);
     const effectiveRate = pickField(row, ['effectiverate', 'processingrate', 'rate']);
-    const licenseType = pickField(row, ['licensetype', 'licenseclass', 'category', 'trade', 'businesstype']);
+    const licenseType = pickField(row, ['licensetype', 'licenseclass', 'applicationtype', 'category', 'trade', 'businesstype']);
 
     if (!streetAddress && !fullName) continue;
 
