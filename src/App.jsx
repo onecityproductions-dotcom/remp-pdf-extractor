@@ -15,6 +15,7 @@ import NewMoversPage from './components/NewMoversPage';
 import { getIndustryById } from './config/industries';
 import {
   fetchExistingPropertyAddresses,
+  fetchLeadsFromSupabase,
   isSupabaseConfigured,
   normalizeAddressKey,
 } from './lib/supabaseClient';
