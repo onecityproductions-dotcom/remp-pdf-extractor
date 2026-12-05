@@ -463,6 +463,29 @@ export default function IceBreakerModal({
         </div>
 
         <div className="mt-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs">
+            <span className="font-bold text-emerald-900">
+              🎁 Built-In Lead Incentive: Give prospects a reason to reply before the rep calls
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const perk =
+                  deskKey === 'solar'
+                    ? 'Plus, qualifying homeowners get a $500 solar activation bonus + free 30% ITC savings report.'
+                    : deskKey === 'merchant'
+                    ? 'Plus, qualifying businesses get up to $1,200 in POS hardware credits + a $250 switch bonus.'
+                    : deskKey === 'remp' || deskKey === 'marketplace'
+                    ? 'Plus, we include a complimentary 24-hr rental & equity valuation report at no cost.'
+                    : 'Plus, qualifying accounts get a $100–$250 switcher cash credit + up to $1,500 in ETF buyouts.';
+                setSmsBody((s) => (s.includes(perk) ? s : `${s.trim()} ${perk}`));
+                setEmailBody((e) => (e.includes(perk) ? e : `${e.trim()}\n\n${perk}`));
+              }}
+              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+            >
+              + Insert Offer Into SMS &amp; Email
+            </button>
+          </div>
           {(channel === 'sms' || channel === 'both') && (
             <div>
               <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-slate-700">

@@ -462,6 +462,16 @@ export default function BillAuditPage({ onAddAuditedLead, initialMode = 'busines
                 ? 'Upload your Toast, Clover, Square, or Stripe statement (PDF or photo) for an instant Cash-Discount / Interchange-Plus savings breakdown.'
                 : 'Upload your AT&T, T-Mobile, Spectrum, or Frontier bill (PDF or photo) for an instant Verizon savings & switching-credit breakdown.'}
             </p>
+            <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2 text-xs font-bold text-emerald-900">
+              <span>🎁</span>
+              <span>
+                {accountType === 'solar'
+                  ? 'Built-In Prospect Offer: Free 30% ITC & Satellite Savings Report + $500 Solar Activation Bonus on Install'
+                  : accountType === 'merchant'
+                  ? 'Built-In Prospect Offer: Free Statement Audit + Up to $1,200 POS Hardware Credit & $250 Switch Bonus'
+                  : 'Built-In Prospect Offer: $100–$250 Move-In / Switcher Cash Credit + Up to $1,500 ETF Buyout'}
+              </span>
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {accountType === 'solar' ? (
