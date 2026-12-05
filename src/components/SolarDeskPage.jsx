@@ -504,6 +504,11 @@ export default function SolarDeskPage({
           isUpdating={isUpdating}
           onAssignAndUpdate={handleBatchAssignOrUpdate}
           onExportCsv={handleExportCsv}
+          onSelectTopFive={() => {
+            const unassigned = filteredRecords.filter((r) => !r.meta_data?.sold_to?.trim());
+            const pick = (unassigned.length >= 5 ? unassigned : filteredRecords).slice(0, 5);
+            setSelectedUids(new Set(pick.map((r) => r.meta_data?.lead_uid).filter(Boolean)));
+          }}
           onStatusMessage={setStatusBanner}
           formatBatchText={(list, rep) =>
             [

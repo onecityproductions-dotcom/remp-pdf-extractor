@@ -4,9 +4,12 @@ import {
   Copy,
   Download,
   Flame,
+  Gift,
+  Link2,
   Mail,
   Plus,
   Send,
+  ShieldCheck,
   Trash2,
   UserCheck,
   Webhook,
@@ -37,6 +40,7 @@ export default function PartnerHandoffBar({
   isUpdating,
   onAssignAndUpdate,
   onExportCsv,
+  onSelectTopFive,
   formatBatchText,
   onStatusMessage,
 }) {
@@ -46,6 +50,7 @@ export default function PartnerHandoffBar({
   const [newRepEmail, setNewRepEmail] = useState('');
   const [newRepWebhook, setNewRepWebhook] = useState('');
   const [copiedBatch, setCopiedBatch] = useState(false);
+  const [copiedPartnerLink, setCopiedPartnerLink] = useState(false);
   const [isPushingWebhook, setIsPushingWebhook] = useState(false);
   const [showIceBreaker, setShowIceBreaker] = useState(false);
 
@@ -90,6 +95,20 @@ export default function PartnerHandoffBar({
     await navigator.clipboard.writeText(text);
     setCopiedBatch(true);
     setTimeout(() => setCopiedBatch(false), 2000);
+  };
+
+  const handleCopyPartnerLink = async () => {
+    const basePath =
+      deskKey === 'solar'
+        ? '/solar-audit'
+        : deskKey === 'merchant'
+        ? '/pos-audit'
+        : '/verizon-check';
+    const repParam = repName.trim() ? `?rep=${encodeURIComponent(repName.trim())}` : '';
+    const url = `${window.location.origin}${basePath}${repParam}`;
+    await navigator.clipboard.writeText(url);
+    setCopiedPartnerLink(true);
+    setTimeout(() => setCopiedPartnerLink(false), 2000);
   };
 
   const handleEmailRep = () => {
@@ -174,6 +193,33 @@ export default function PartnerHandoffBar({
           <Plus className="h-3 w-3" />
           Add Partner Rep
         </button>
+        {onSelectTopFive && (
+          <button
+            type="button"
+            onClick={onSelectTopFive}
+            disabled={targetRecords.length === 0}
+            className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-40"
+          >
+            <Gift className="h-3 w-3" />
+            Select Top 5 Sample
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={handleCopyPartnerLink}
+          className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-800 hover:bg-emerald-100"
+        >
+          {copiedPartnerLink ? <Check className="h-3 w-3" /> : <Link2 className="h-3 w-3" />}
+          {copiedPartnerLink
+            ? 'Copied Co-Branded Link!'
+            : repName.trim()
+            ? `Copy Link (?rep=${repName.trim()})`
+            : 'Copy Co-Branded Intake Link'}
+        </button>
+        <span className="ml-auto hidden items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-slate-600 sm:inline-flex">
+          <ShieldCheck className="h-3 w-3 text-emerald-600" />
+          Exclusive Lock • Est. {Math.max(1, Math.round(targetRecords.length * 0.05))} Deals @ 5% Close
+        </span>
       </div>
 
       {showAddRep && (

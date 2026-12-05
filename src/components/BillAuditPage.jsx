@@ -25,6 +25,10 @@ function parseIntSafe(val) {
 }
 
 export default function BillAuditPage({ onAddAuditedLead, initialMode = 'business' }) {
+  const [partnerRep] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('rep')?.trim() || '';
+  });
   const [accountType, setAccountType] = useState(initialMode); // 'business' | 'consumer' | 'solar'
 
   useEffect(() => {
@@ -439,6 +443,11 @@ export default function BillAuditPage({ onAddAuditedLead, initialMode = 'busines
                 ? 'Zero-Fee POS & Merchant Concierge'
                 : 'Direct Verizon Connectivity Concierge'}
             </span>
+            {partnerRep && (
+              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                Co-Branded Partner: {partnerRep}
+              </span>
+            )}
             <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
               {accountType === 'solar'
                 ? 'Free Solar & Electric Bill Audit'

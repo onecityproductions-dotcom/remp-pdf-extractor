@@ -33,6 +33,10 @@ const CONTACT_WINDOWS = [
 ];
 
 export default function VerizonCheckPage({ onAddOptInLead }) {
+  const [partnerRep] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('rep')?.trim() || '';
+  });
   const [track, setTrack] = useState('consumer'); // 'consumer' | 'b2b'
   const [triggerEvent, setTriggerEvent] = useState(CONSUMER_TRIGGERS[0]);
   const [fullName, setFullName] = useState('');
@@ -140,6 +144,7 @@ export default function VerizonCheckPage({ onAddOptInLead }) {
           telecom_audit_data: auditData,
           telecom_consent_at: consentTs,
           force_complete: true,
+          ...(partnerRep ? { sold_to: partnerRep, sold_at: consentTs } : {}),
         },
       };
 
@@ -159,6 +164,7 @@ export default function VerizonCheckPage({ onAddOptInLead }) {
           telecom_status: 'audit_invited',
           telecom_consent_at: consentTs,
           telecom_audit_data: auditData,
+          ...(partnerRep ? { sold_to: partnerRep, sold_at: consentTs } : {}),
           source_file: `Opt-In Check: ${triggerEvent}`,
           raw_payload: record,
         });
@@ -192,6 +198,11 @@ export default function VerizonCheckPage({ onAddOptInLead }) {
               <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
               Tampa Bay Fiber / 5G &amp; Business Connectivity Check
             </span>
+            {partnerRep && (
+              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                Co-Branded Partner: {partnerRep}
+              </span>
+            )}
             <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
               Address-Qualified Verizon Concierge
             </h2>
