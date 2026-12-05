@@ -520,9 +520,9 @@ export default function TelecomDeskPage({
             </p>
           </div>
         ) : (
-          <div className="mt-4 overflow-x-auto">
+          <div className="mt-4 max-h-[460px] overflow-auto rounded-xl border border-slate-100">
             <table className="w-full border-collapse text-left text-xs">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-slate-50">
                 <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
                   <th className="py-2.5 pr-3">
                     <button
@@ -548,7 +548,7 @@ export default function TelecomDeskPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredRecords.map((rec) => {
+                {filteredRecords.slice(0, 200).map((rec) => {
                   const uid = rec.meta_data?.lead_uid;
                   const p = rec.extracted_entities?.target_person ?? {};
                   const prop = rec.extracted_entities?.associated_property ?? {};

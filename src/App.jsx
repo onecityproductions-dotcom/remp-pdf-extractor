@@ -469,7 +469,7 @@ export default function App() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
-    fetchLeadsFromSupabase(2000)
+    fetchLeadsFromSupabase(5000)
       .then((loaded) => {
         if (!cancelled && Array.isArray(loaded) && loaded.length > 0) {
           handleMergeSupabaseLeads(loaded);
