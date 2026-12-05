@@ -456,6 +456,23 @@ export default function App() {
     return addedCount;
   };
 
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    fetchLeadsFromSupabase(2000)
+      .then((loaded) => {
+        if (!cancelled && Array.isArray(loaded) && loaded.length > 0) {
+          handleMergeSupabaseLeads(loaded);
+        }
+      })
+      .catch(() => {
+        // non-blocking initial sync
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleCancelBatch = () => {
     abortRef.current?.abort();
   };
