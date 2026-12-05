@@ -412,9 +412,9 @@ export default function ResultsTable({
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200">
+      <div className="max-h-[460px] overflow-auto rounded-xl border border-slate-200">
         <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-          <thead className="bg-gradient-to-r from-indigo-50/80 via-slate-50 to-fuchsia-50/60 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+          <thead className="sticky top-0 z-10 bg-slate-50 shadow-2xs text-[11px] font-bold uppercase tracking-wider text-slate-600">
             <tr>
               <th className="px-3 py-3">Score &amp; Signals</th>
               <th className="px-3 py-3">Document Type</th>

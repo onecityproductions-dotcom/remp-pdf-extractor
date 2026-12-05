@@ -533,9 +533,9 @@ export default function CompletedLeadsPanel({
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200">
+      <div className="max-h-[460px] overflow-auto rounded-xl border border-slate-200">
         <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-          <thead className="bg-gradient-to-r from-emerald-50/80 via-slate-50 to-teal-50/60 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+          <thead className="sticky top-0 z-10 bg-emerald-50 shadow-2xs text-[11px] font-bold uppercase tracking-wider text-slate-600">
             <tr>
               <th className="px-3 py-3">Score</th>
               <th className="px-3 py-3">Target Person</th>
