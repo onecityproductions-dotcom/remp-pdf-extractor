@@ -15,6 +15,7 @@ import PartnerHandoffBar from './PartnerHandoffBar';
 import {
   fetchLeadsFromSupabase,
   isSupabaseConfigured,
+  pushRecordsToSupabase,
   updateTelecomLeadsInSupabase,
 } from '../lib/supabaseClient';
 
@@ -161,6 +162,35 @@ export default function MerchantDeskPage({
       });
     } finally {
       setIsLoadingSupabase(false);
+    }
+  };
+
+  const handleSaveToSupabase = async () => {
+    const unsaved = merchantRecords.filter((r) => !r.meta_data?.from_supabase);
+    if (!isSupabaseConfigured || unsaved.length === 0) return;
+    setIsUpdating(true);
+    setStatusBanner(null);
+    try {
+      const inserted = await pushRecordsToSupabase(unsaved, 'DBPR Hospitality & Salons', null, 'scraped_leads');
+      const unsavedSet = new Set(unsaved.map((u) => u.meta_data?.lead_uid));
+      setAllRecords((prev) =>
+        prev.map((r) =>
+          unsavedSet.has(r.meta_data?.lead_uid)
+            ? { ...r, meta_data: { ...r.meta_data, from_supabase: true } }
+            : r
+        )
+      );
+      setStatusBanner({
+        type: 'success',
+        message: `Saved ${inserted} Merchant & POS lead(s) to Supabase.`,
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Failed to save to Supabase.',
+      });
+    } finally {
+      setIsUpdating(false);
     }
   };
 
@@ -359,6 +389,14 @@ export default function MerchantDeskPage({
             >
               <CloudDownload className="h-4 w-4" />
               {isLoadingSupabase ? 'Syncing...' : 'Load Merchant Leads'}
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveToSupabase}
+              disabled={isUpdating || merchantRecords.filter((r) => !r.meta_data?.from_supabase).length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50"
+            >
+              Save to Supabase ({merchantRecords.filter((r) => !r.meta_data?.from_supabase).length})
             </button>
             <button
               type="button"

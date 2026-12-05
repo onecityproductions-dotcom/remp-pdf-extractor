@@ -60,9 +60,15 @@ function isTelecomLead(record) {
   );
 }
 
+function hasAnyContact(record) {
+  const p = record?.extracted_entities?.target_person ?? {};
+  return Boolean(p.email || p.phone);
+}
+
 function isTelecomCollected(record) {
   return (
     isLeadComplete(record) ||
+    hasAnyContact(record) ||
     record?.meta_data?.telecom_status === 'bill_uploaded' ||
     record?.meta_data?.profile_id === 'Competitor Bill Audit'
   );
@@ -91,6 +97,7 @@ function isSolarLead(record) {
 function isSolarCollected(record) {
   return (
     isLeadComplete(record) ||
+    hasAnyContact(record) ||
     record?.meta_data?.telecom_status === 'bill_uploaded' ||
     record?.meta_data?.profile_id === 'High-Bill Electric Audit'
   );
@@ -118,6 +125,7 @@ function isMerchantLead(record) {
 function isMerchantCollected(record) {
   return (
     isLeadComplete(record) ||
+    hasAnyContact(record) ||
     record?.meta_data?.telecom_status === 'bill_uploaded' ||
     record?.meta_data?.profile_id === 'Merchant Statement Audit'
   );
@@ -128,6 +136,7 @@ const BPO_SOURCE_PROFILES = new Set(['Pre-Foreclosure / Lis Pendens', 'Probate &
 function deriveBpoLeadsFromFilings(marketplaceRecords) {
   const derived = [];
   for (const rec of marketplaceRecords) {
+    if (rec?.meta_data?.industry_id && rec.meta_data.industry_id !== 'real_estate') continue;
     const pId = rec?.meta_data?.profile_id || '';
     const aff = rec?.extracted_entities?.professional_affiliation ?? {};
     const custom = rec?.extracted_entities?.custom_fields ?? {};
