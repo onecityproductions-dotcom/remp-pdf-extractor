@@ -195,6 +195,7 @@ export default function IceBreakerModal({
           first_name: (p.full_name || 'there').trim().split(/\s+/)[0] || 'there',
           phone: p.phone || '',
           email: p.email || '',
+          dnc_status: rec.meta_data?.dnc_status || '',
           company: aff.brokerage_or_entity || '',
           address: prop.street_address || '',
           city: prop.city || 'Tampa Bay',
@@ -299,15 +300,35 @@ export default function IceBreakerModal({
         if (!res.ok) {
           throw new Error(`Ice Breaker webhook returned HTTP ${res.status}`);
         }
+        await onMarkWarmed(records);
+        onStatusMessage?.({
+          type: 'success',
+          message: `Ice Breaker (${channel.toUpperCase()}) fired via webhook for ${records.length} lead(s) and marked "Audit Invited / Warmed"!`,
+        });
+      } else {
+        const res = await fetch('/.netlify/functions/send-icebreaker', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            channel,
+            sender_gmail: senderGmail.trim() || 'bridgepointconcierge@gmail.com',
+            messages: renderedLeads,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error || `Auto-send failed (${res.status})`);
+        }
+        await onMarkWarmed(records);
+        const sentSummary =
+          data.smsSent > 0 || data.emailsSent > 0
+            ? `Auto-sent ${data.smsSent} SMS & ${data.emailsSent} Email(s), and marked ${records.length} lead(s) warmed!`
+            : `Marked ${records.length} lead(s) warmed! (Add TWILIO_* or GMAIL_APPS_SCRIPT_URL in Netlify for 1-click auto-send, or use Open in Gmail / Google Voice Queue.)`;
+        onStatusMessage?.({
+          type: data.errors?.length ? 'error' : 'success',
+          message: data.errors?.length ? `${sentSummary} Warnings: ${data.errors[0]}` : sentSummary,
+        });
       }
-
-      await onMarkWarmed(records);
-      onStatusMessage?.({
-        type: 'success',
-        message: webhookUrl.trim()
-          ? `Ice Breaker (${channel.toUpperCase()}) fired via webhook for ${records.length} lead(s) and marked "Audit Invited / Warmed"!`
-          : `Marked ${records.length} lead(s) as "Audit Invited / Warmed"!`,
-      });
       onClose();
     } catch (err) {
       onStatusMessage?.({
