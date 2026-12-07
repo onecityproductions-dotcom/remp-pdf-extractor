@@ -225,3 +225,42 @@ create policy "Allow anon read/write on lead_deliveries"
   to anon, authenticated
   using (true)
   with check (true);
+
+
+-- 7. Pillar 6: Open House Hospitality (The Jacqui Cakes)
+create table if not exists public.open_house_leads (
+  id uuid default gen_random_uuid() primary key,
+  mls_number text,
+  agent_first_name text not null,
+  agent_full_name text not null,
+  agent_email text not null,
+  agent_phone text,
+  brokerage text,
+  property_address text not null,
+  city text default 'Tampa',
+  zip_code text,
+  open_house_day text,
+  open_house_date date not null,
+  start_time text,
+  end_time text,
+  distance_tier text default 'Core South Tampa',
+  outreach_status text default 'new',
+  booking_url text,
+  notes text,
+  created_at timestamp with time zone default now(),
+  updated_at timestamp with time zone default now(),
+  unique(agent_email, property_address, open_house_date)
+);
+
+create index if not exists idx_open_house_date on public.open_house_leads(open_house_date);
+create index if not exists idx_open_house_status on public.open_house_leads(outreach_status);
+
+alter table public.open_house_leads enable row level security;
+
+drop policy if exists "Allow anon read/write on open_house_leads" on public.open_house_leads;
+create policy "Allow anon read/write on open_house_leads"
+  on public.open_house_leads
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);

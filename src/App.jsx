@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, ClipboardList, CreditCard, Database, FileSpreadsheet, Home, Smartphone, Sparkles, Store, Sun, Wifi, Zap } from 'lucide-react';
+import { Building2, ClipboardList, Cookie, CreditCard, Database, FileSpreadsheet, Home, Smartphone, Sparkles, Store, Sun, Wifi, Zap } from 'lucide-react';
 import ExtractionConfig from './components/ExtractionConfig';
 import BatchUploader from './components/BatchUploader';
 import ResultsTable from './components/ResultsTable';
@@ -12,6 +12,7 @@ import SolarDeskPage from './components/SolarDeskPage';
 import MerchantDeskPage from './components/MerchantDeskPage';
 import VerizonCheckPage from './components/VerizonCheckPage';
 import NewMoversPage from './components/NewMoversPage';
+import OpenHousePage from './components/OpenHousePage';
 import { getIndustryById } from './config/industries';
 import {
   fetchExistingPropertyAddresses,
@@ -179,6 +180,7 @@ export default function App() {
     if (window.location.pathname.startsWith('/pos-audit')) return 'pos-audit';
     if (window.location.pathname.startsWith('/merchant')) return 'merchant';
     if (window.location.pathname.startsWith('/new-movers')) return 'new-movers';
+    if (window.location.pathname.startsWith('/open-houses')) return 'open-houses';
     if (window.location.pathname.startsWith('/verizon-check')) return 'verizon-check';
     if (window.location.pathname.startsWith('/bill-audit')) return 'bill-audit';
     return 'marketplace';
@@ -193,6 +195,7 @@ export default function App() {
       else if (window.location.pathname.startsWith('/pos-audit')) setActivePage('pos-audit');
       else if (window.location.pathname.startsWith('/merchant')) setActivePage('merchant');
       else if (window.location.pathname.startsWith('/new-movers')) setActivePage('new-movers');
+      else if (window.location.pathname.startsWith('/open-houses')) setActivePage('open-houses');
       else if (window.location.pathname.startsWith('/verizon-check')) setActivePage('verizon-check');
       else if (window.location.pathname.startsWith('/bill-audit')) setActivePage('bill-audit');
       else setActivePage('marketplace');
@@ -219,6 +222,8 @@ export default function App() {
           ? '/pos-audit'
           : page === 'new-movers'
           ? '/new-movers'
+          : page === 'open-houses'
+          ? '/open-houses'
           : page === 'verizon-check'
           ? '/verizon-check'
           : page === 'bill-audit'
@@ -513,7 +518,7 @@ export default function App() {
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                   <Zap className="h-3 w-3 fill-amber-500 text-amber-600" />
-                  The Five Pillars • 11 Verticals
+                  Six Pillars • 11 Verticals
                 </span>
               </div>
               <p className="text-xs font-medium text-slate-500">
@@ -598,6 +603,18 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => navigateTo('open-houses')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                  activePage === 'open-houses'
+                    ? 'bg-pink-600 text-white shadow-xs'
+                    : 'text-pink-800 hover:bg-white/70'
+                }`}
+              >
+                <Cookie className="h-3.5 w-3.5" />
+                Open Houses
+              </button>
+              <button
+                type="button"
                 onClick={() => navigateTo('bill-audit')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
                   activePage === 'bill-audit' || activePage === 'solar-audit' || activePage === 'pos-audit'
@@ -671,6 +688,8 @@ export default function App() {
           />
         ) : activePage === 'new-movers' ? (
           <NewMoversPage />
+        ) : activePage === 'open-houses' ? (
+          <OpenHousePage />
         ) : activePage === 'bill-audit' || activePage === 'solar-audit' || activePage === 'pos-audit' ? (
           <BillAuditPage
             initialMode={
