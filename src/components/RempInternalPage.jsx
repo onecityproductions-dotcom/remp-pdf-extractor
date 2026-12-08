@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Papa from 'papaparse';
 import {
   Building2,
@@ -19,6 +19,7 @@ import {
   Sparkles,
   Target,
   Upload,
+  Users,
   X,
   Zap,
 } from 'lucide-react';
@@ -27,12 +28,14 @@ import {
   importHcpaCompsToSupabase,
   isSupabaseConfigured,
   pushRecordsToSupabase,
+  supabase,
 } from '../lib/supabaseClient';
 import { exportRecordsToCsv } from '../utils/csvExport';
 import IceBreakerModal from './IceBreakerModal';
 
 export default function RempInternalPage({
   rempRecords,
+  allRecords = [],
   setAllRecords,
   onLoadSupabaseLeads,
   customFields,
@@ -77,6 +80,99 @@ export default function RempInternalPage({
   const [pitchModal, setPitchModal] = useState(null);
   const [showIceBreaker, setShowIceBreaker] = useState(false);
   const [copiedPitch, setCopiedPitch] = useState(false);
+  const [openHouseAgents, setOpenHouseAgents] = useState([]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase
+      .from('open_house_leads')
+      .select('id, agent_full_name, brokerage, agent_phone, agent_email, property_address, city, zip_code')
+      .limit(1000)
+      .then(({ data }) => {
+        if (Array.isArray(data)) setOpenHouseAgents(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const licensedRealtors = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+
+    const addRealtor = ({ uid, name, brokerage, phone, email, address, city, zip, source }) => {
+      const cleanName = String(name || '').trim();
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const cleanPhone = String(phone || '').trim();
+      if (!cleanName && !cleanEmail && !cleanPhone) return;
+      const dedupeKey = cleanEmail || `${cleanName.toLowerCase()}|${cleanPhone.replace(/\D/g, '')}`;
+      if (seen.has(dedupeKey)) return;
+      seen.add(dedupeKey);
+
+      list.push({
+        document_type: `Licensed Realtor (${source})`,
+        extracted_entities: {
+          target_person: {
+            full_name: cleanName || 'Licensed Realtor',
+            email: cleanEmail,
+            phone: cleanPhone,
+          },
+          associated_property: {
+            street_address: address || '',
+            city: city || 'Tampa',
+            state: 'FL',
+            zip_code: zip || '',
+          },
+          professional_affiliation: {
+            brokerage_or_entity: brokerage || 'Independent / MLS',
+            role: 'Licensed Realtor (PM Referral)',
+          },
+        },
+        meta_data: {
+          lead_uid: uid || `realtor-${dedupeKey}`,
+          profile_id: 'REMP PM Referral',
+          source_file: source,
+        },
+      });
+    };
+
+    for (const r of allRecords) {
+      const pId = r.meta_data?.profile_id || '';
+      const role = r.extracted_entities?.professional_affiliation?.role || '';
+      const isRealtor =
+        pId === 'Realtor / Stale Listing' ||
+        /\b(realtor|listing agent|broker|real estate agent)\b/i.test(role);
+      if (!isRealtor) continue;
+      const p = r.extracted_entities?.target_person ?? {};
+      const prop = r.extracted_entities?.associated_property ?? {};
+      const aff = r.extracted_entities?.professional_affiliation ?? {};
+      addRealtor({
+        uid: r.meta_data?.lead_uid,
+        name: p.full_name,
+        brokerage: aff.brokerage_or_entity,
+        phone: p.phone,
+        email: p.email,
+        address: prop.street_address,
+        city: prop.city,
+        zip: prop.zip_code,
+        source: 'MLS / Stale Listing',
+      });
+    }
+
+    for (const oh of openHouseAgents) {
+      addRealtor({
+        uid: `oh-${oh.id}`,
+        name: oh.agent_full_name,
+        brokerage: oh.brokerage,
+        phone: oh.agent_phone,
+        email: oh.agent_email,
+        address: oh.property_address,
+        city: oh.city,
+        zip: oh.zip_code,
+        source: 'Open House (Pillar 6)',
+      });
+    }
+
+    return list;
+  }, [allRecords, openHouseAgents]);
 
   const bpoCount = useMemo(
     () => rempRecords.filter((r) => r.meta_data?.profile_id === 'BPO & REO Sources').length,
@@ -183,7 +279,8 @@ export default function RempInternalPage({
 
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return rempRecords.filter((record) => {
+    const baseList = activeTab === 'realtors' ? licensedRealtors : rempRecords;
+    return baseList.filter((record) => {
       const pId = record.meta_data?.profile_id || '';
       if (activeTab === 'bpo' && pId !== 'BPO & REO Sources') return false;
       if (activeTab === 'pm' && pId !== 'Absentee Homeowner') return false;
@@ -211,7 +308,7 @@ export default function RempInternalPage({
         .toLowerCase()
         .includes(q);
     });
-  }, [rempRecords, activeTab, searchQuery]);
+  }, [rempRecords, licensedRealtors, activeTab, searchQuery]);
 
   const customFieldNames = useMemo(() => {
     const names = new Set(customFields.map((f) => f.name));
@@ -695,11 +792,31 @@ export default function RempInternalPage({
             <button
               type="button"
               disabled={filteredRecords.length === 0}
-              onClick={() => exportRecordsToCsv(filteredRecords, customFieldNames)}
+              onClick={() => {
+                if (activeTab === 'realtors') {
+                  const csv = Papa.unparse(
+                    filteredRecords.map((r) => ({
+                      Realtor_Name: r.extracted_entities?.target_person?.full_name || '',
+                      Brokerage: r.extracted_entities?.professional_affiliation?.brokerage_or_entity || '',
+                      Phone: r.extracted_entities?.target_person?.phone || '',
+                      Email: r.extracted_entities?.target_person?.email || '',
+                    }))
+                  );
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `licensed-realtors-pm-referral-${new Date().toISOString().slice(0, 10)}.csv`;
+                  link.click();
+                  URL.revokeObjectURL(url);
+                } else {
+                  exportRecordsToCsv(filteredRecords, customFieldNames);
+                }
+              }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
-              Export REMP CSV ({filteredRecords.length})
+              {activeTab === 'realtors' ? `Export Realtors CSV (${filteredRecords.length})` : `Export REMP CSV (${filteredRecords.length})`}
             </button>
 
             <button
@@ -788,6 +905,18 @@ export default function RempInternalPage({
           >
             Investment Cos 2+ ({investmentCoCount})
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('realtors')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+              activeTab === 'realtors'
+                ? 'bg-rose-600 text-white shadow-xs'
+                : 'border border-rose-200 bg-rose-50/70 text-rose-900 hover:bg-rose-100'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            Licensed Realtors (PM Referral) ({licensedRealtors.length})
+          </button>
         </div>
 
         {statusBanner && (
@@ -856,10 +985,16 @@ export default function RempInternalPage({
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                             pId === 'BPO & REO Sources'
                               ? 'bg-indigo-100 text-indigo-800'
+                              : pId === 'REMP PM Referral'
+                              ? 'bg-rose-100 text-rose-800'
                               : 'bg-emerald-100 text-emerald-800'
                           }`}
                         >
-                          {pId === 'BPO & REO Sources' ? 'BPO / REO' : 'Property Mgmt'}
+                          {pId === 'BPO & REO Sources'
+                            ? 'BPO / REO'
+                            : pId === 'REMP PM Referral'
+                            ? 'Licensed Realtor'
+                            : 'Property Mgmt'}
                         </span>
                       </td>
                       <td className="px-3 py-2.5 font-semibold text-slate-900">

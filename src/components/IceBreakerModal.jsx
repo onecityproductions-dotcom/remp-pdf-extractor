@@ -87,6 +87,12 @@ const PILLAR_TEMPLATES = {
     sms: `Hi {{first_name}}, reaching out from Real Estate Management Partners (REMP) regarding {{address}}. Since you own from out of area, wanted to see if you're happy with your current rental/management performance or open to a quick 5-min market review?`,
     email: `Hi {{first_name}},\n\nI'm reaching out from Real Estate Management Partners (REMP) regarding your property at {{address}}.\n\nBecause you own the home from out of area, I wanted to see if you're happy with your current management and rental performance—we specialize in hands-free property management with full tenant screening, maintenance oversight, and transparent owner reporting.\n\nWould you be open to a quick 5-minute rental market & management review this week?\n\nBest,\nReal Estate Management Partners (REMP)`,
   },
+  'REMP PM Referral': {
+    label: 'REMP: Lifetime Realtor PM Referral Partnership',
+    subject: 'Lifetime PM referral payout for {{company}} agents',
+    sms: `Hi {{first_name}}, reaching out from Real Estate Management Partners (REMP). We pay licensed Realtors a cash referral fee for every property management lead you send us—now and forever—and we NEVER compete for your future sales listings. Open to a quick 2-min overview?`,
+    email: `Hi {{first_name}},\n\nI'm a licensed Florida Broker with Real Estate Management Partners (REMP).\n\nWhenever you have a buyer, investor, or stale-listing seller who decides to rent instead of sell, we pay you a cash referral fee for every property management lead you send us—from now and forever—while protecting your relationship 100% (when they're ready to sell again, we send the listing right back to you).\n\nWould you like our 1-page Realtor Referral Partner agreement so you have us in your back pocket?\n\nBest,\nReal Estate Management Partners (REMP)`,
+  },
   real_estate: {
     label: 'Real Estate: Probate / Pre-Foreclosure / Stale Listing',
     subject: 'Options for {{address}} (as-is cash or full market listing)',
@@ -112,7 +118,7 @@ function getPresetsForDesk(deskKey) {
     return ['merchant', 'DBPR Hospitality & Salons', 'High-Ticket Field Service & Auto'];
   }
   if (deskKey === 'remp') {
-    return ['BPO & REO Sources', 'Absentee Homeowner', 'real_estate'];
+    return ['BPO & REO Sources', 'Absentee Homeowner', 'REMP PM Referral', 'real_estate'];
   }
   if (deskKey === 'marketplace') {
     return ['real_estate', 'loans', 'BPO & REO Sources', 'Absentee Homeowner'];

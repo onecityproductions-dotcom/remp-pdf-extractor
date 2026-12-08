@@ -657,6 +657,7 @@ export default function App() {
         {activePage === 'remp' ? (
           <RempInternalPage
             rempRecords={rempInternalLeads}
+            allRecords={results}
             setAllRecords={setResults}
             onLoadSupabaseLeads={handleMergeSupabaseLeads}
             customFields={customFields}
