@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 
-const CORE_SOUTH_TAMPA_ZIPS = new Set(['33611', '33616', '33629', '33609', '33606']);
+const CORE_SOUTH_TAMPA_ZIPS = new Set(['33611', '33616', '33629', '33609', '33606', '33621']);
 
 function getEnv(name) {
   if (typeof Netlify !== 'undefined' && Netlify.env && typeof Netlify.env.get === 'function') {
