@@ -461,7 +461,7 @@ export default function OpenHousePage() {
               className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800"
             >
               <option value="all">All Tampa Bay</option>
-              <option value="core">Core South Tampa Only</option>
+              <option value="core">Core South Tampa (33606, 33609, 33611, 33616, 33621, 33629)</option>
             </select>
             <select
               value={statusFilter}
@@ -555,7 +555,9 @@ export default function OpenHousePage() {
                         <div className="text-[11px] text-slate-500">{l.brokerage || '—'}</div>
                       </td>
                       <td className="py-3 pr-4 align-top">
-                        <div className="font-medium text-indigo-700">{l.agent_email}</div>
+                        <div className="font-medium text-indigo-700">
+                          {l.agent_email || <span className="text-amber-700">Needs MLS Email</span>}
+                        </div>
                         <div className="text-[11px] text-slate-600">{l.agent_phone || '—'}</div>
                       </td>
                       <td className="py-3 pr-4 align-top text-slate-800">

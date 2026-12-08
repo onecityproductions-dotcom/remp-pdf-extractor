@@ -72,7 +72,7 @@ export function normalizeOpenHouseRow(raw) {
   const endTime = asString(raw.end_time || custom.end_time || '4:00 PM');
   const mlsNumber = asString(raw.mls_number || raw.mls || custom.mls_number);
 
-  if (!agentEmail || !propertyAddress) {
+  if (!propertyAddress) {
     return null;
   }
 
@@ -90,7 +90,7 @@ export function normalizeOpenHouseRow(raw) {
     mls_number: mlsNumber || null,
     agent_first_name: agentFirstName,
     agent_full_name: agentFullName || agentFirstName,
-    agent_email: agentEmail,
+    agent_email: agentEmail || '',
     agent_phone: agentPhone || null,
     brokerage: brokerage || null,
     property_address: propertyAddress,
