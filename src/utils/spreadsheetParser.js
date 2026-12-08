@@ -132,6 +132,8 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     const currentProcessor = pickField(row, ['currentprocessor', 'processor', 'pos', 'possystem']);
     const effectiveRate = pickField(row, ['effectiverate', 'processingrate', 'rate']);
     const licenseType = pickField(row, ['licensetype', 'licenseclass', 'applicationtype', 'category', 'trade', 'businesstype']);
+    const unitCountRaw = pickField(row, ['unitcount', 'units', 'numberofunits', 'totalunits', 'resunits']);
+    const propertyType = pickField(row, ['propertytype', 'landuse', 'usecode', 'doruc', 'classdescription', 'assettype']);
 
     if (!streetAddress && !fullName) continue;
 
@@ -185,6 +187,21 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     ) {
       distressSignals.push('pos_hospitality_dbpr');
     }
+    const parsedUnits = parseInt(String(unitCountRaw).replace(/[^0-9]/g, ''), 10) || 0;
+    const propTypeLower = `${propertyType} ${licenseType}`.toLowerCase();
+    if (
+      parsedUnits >= 2 ||
+      /\b(duplex|triplex|fourplex|quadplex|multi[- ]?family|multifamily|apartments)\b/.test(propTypeLower)
+    ) {
+      distressSignals.push('multi_unit_2plus');
+    }
+    if (
+      /\b(commercial|retail|office|warehouse|industrial|plaza|shopping|hotel|motel|mixed[- ]?use)\b/.test(
+        propTypeLower
+      )
+    ) {
+      distressSignals.push('commercial_property');
+    }
 
     let score = 45;
     if (isOutOfState) score += 25;
@@ -217,6 +234,8 @@ export async function parseSpreadsheetFile(file, { absenteeOwnerOnly = false, pr
     if (currentProcessor) customFields.current_processor = currentProcessor;
     if (effectiveRate) customFields.effective_rate = effectiveRate;
     if (licenseType) customFields.license_type = licenseType;
+    if (unitCountRaw) customFields.unit_count = unitCountRaw;
+    if (propertyType) customFields.property_type = propertyType;
 
     records.push({
       document_type: `Spreadsheet (${profile})`,

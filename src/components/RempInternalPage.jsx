@@ -87,6 +87,82 @@ export default function RempInternalPage({
     [rempRecords]
   );
 
+  const getOwnerKey = (rec) => {
+    const p = rec.extracted_entities?.target_person ?? {};
+    const aff = rec.extracted_entities?.professional_affiliation ?? {};
+    const raw = (aff.brokerage_or_entity || p.full_name || p.email || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    return raw.length >= 4 ? raw : '';
+  };
+
+  const ownerPortfolioMap = useMemo(() => {
+    const map = new Map();
+    for (const r of rempRecords) {
+      const key = getOwnerKey(r);
+      const addr = (r.extracted_entities?.associated_property?.street_address || '')
+        .toLowerCase()
+        .trim();
+      if (!key) continue;
+      if (!map.has(key)) map.set(key, new Set());
+      map.get(key).add(addr || r.meta_data?.lead_uid || Math.random());
+    }
+    return map;
+  }, [rempRecords]);
+
+  const getPortfolioCount = (rec) => {
+    const key = getOwnerKey(rec);
+    return key ? ownerPortfolioMap.get(key)?.size || 1 : 1;
+  };
+
+  const isInvestmentEntity = (rec) => {
+    const p = rec.extracted_entities?.target_person ?? {};
+    const aff = rec.extracted_entities?.professional_affiliation ?? {};
+    const text = `${p.full_name || ''} ${aff.brokerage_or_entity || ''}`;
+    return /\b(llc|l\.l\.c\.|inc|corp|trust|holdings|properties|investments|partners|capital|ventures|group|lp|llp|reit|equity)\b/i.test(
+      text
+    );
+  };
+
+  const isMultiUnitOrMultiProp = (rec) => {
+    if (getPortfolioCount(rec) >= 2) return true;
+    const signals = rec.meta_data?.distress_signals || [];
+    if (signals.includes('multi_unit_2plus')) return true;
+    const cf = rec.extracted_entities?.custom_fields ?? {};
+    const units = parseInt(String(cf.unit_count || '0').replace(/[^0-9]/g, ''), 10) || 0;
+    if (units >= 2) return true;
+    const text = `${rec.document_type || ''} ${cf.property_type || ''} ${rec.extracted_entities?.associated_property?.street_address || ''}`.toLowerCase();
+    return /\b(duplex|triplex|fourplex|quadplex|multi[- ]?family|multifamily|apartments|2\s*units|3\s*units|4\s*units)\b/.test(
+      text
+    );
+  };
+
+  const isCommercialOwner = (rec) => {
+    if (rec.meta_data?.profile_id === 'Commercial / Multifamily') return true;
+    const signals = rec.meta_data?.distress_signals || [];
+    if (signals.includes('commercial_property')) return true;
+    const cf = rec.extracted_entities?.custom_fields ?? {};
+    const text = `${rec.document_type || ''} ${cf.property_type || ''} ${rec.extracted_entities?.professional_affiliation?.role || ''}`.toLowerCase();
+    return /\b(commercial|retail|plaza|warehouse|industrial|office|strip|mixed[- ]?use|hotel|motel|apartments)\b/.test(
+      text
+    );
+  };
+
+  const isInvestmentCoMulti = (rec) => isInvestmentEntity(rec) && isMultiUnitOrMultiProp(rec);
+
+  const multiOwnerCount = useMemo(
+    () => rempRecords.filter(isMultiUnitOrMultiProp).length,
+    [rempRecords, ownerPortfolioMap]
+  );
+  const commercialCount = useMemo(
+    () => rempRecords.filter(isCommercialOwner).length,
+    [rempRecords]
+  );
+  const investmentCoCount = useMemo(
+    () => rempRecords.filter(isInvestmentCoMulti).length,
+    [rempRecords, ownerPortfolioMap]
+  );
+
   const completedBpoToday = useMemo(
     () => Object.values(bpoStatuses).filter((s) => s === 'accepted' || s === 'done').length,
     [bpoStatuses]
@@ -111,6 +187,9 @@ export default function RempInternalPage({
       const pId = record.meta_data?.profile_id || '';
       if (activeTab === 'bpo' && pId !== 'BPO & REO Sources') return false;
       if (activeTab === 'pm' && pId !== 'Absentee Homeowner') return false;
+      if (activeTab === 'multi_owner' && !isMultiUnitOrMultiProp(record)) return false;
+      if (activeTab === 'commercial' && !isCommercialOwner(record)) return false;
+      if (activeTab === 'investment_co' && !isInvestmentCoMulti(record)) return false;
       if (!q) return true;
 
       const person = record.extracted_entities?.target_person ?? {};
@@ -676,6 +755,39 @@ export default function RempInternalPage({
             <ClipboardList className="h-3.5 w-3.5" />
             BPO &amp; REO Sources ({bpoCount})
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('multi_owner')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+              activeTab === 'multi_owner'
+                ? 'bg-amber-600 text-white shadow-xs'
+                : 'border border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-100'
+            }`}
+          >
+            Multi-Property / 2+ Units ({multiOwnerCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('commercial')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+              activeTab === 'commercial'
+                ? 'bg-violet-600 text-white shadow-xs'
+                : 'border border-violet-200 bg-violet-50/70 text-violet-900 hover:bg-violet-100'
+            }`}
+          >
+            Commercial Owners ({commercialCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('investment_co')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+              activeTab === 'investment_co'
+                ? 'bg-teal-600 text-white shadow-xs'
+                : 'border border-teal-200 bg-teal-50/70 text-teal-900 hover:bg-teal-100'
+            }`}
+          >
+            Investment Cos 2+ ({investmentCoCount})
+          </button>
         </div>
 
         {statusBanner && (
@@ -727,7 +839,7 @@ export default function RempInternalPage({
                   </td>
                 </tr>
               ) : (
-                filteredRecords.map((record, idx) => {
+                filteredRecords.slice(0, 200).map((record, idx) => {
                   const uid = record.meta_data?.lead_uid;
                   const person = record.extracted_entities?.target_person ?? {};
                   const prop = record.extracted_entities?.associated_property ?? {};
@@ -735,6 +847,7 @@ export default function RempInternalPage({
                   const pId = record.meta_data?.profile_id || 'REMP Lead';
                   const needsEnrich = !person.email || !person.phone;
                   const rowStatus = bpoStatuses[uid] || 'new';
+                  const portfolioCount = getPortfolioCount(record);
 
                   return (
                     <tr key={uid || idx} className="hover:bg-indigo-50/30">
@@ -750,7 +863,12 @@ export default function RempInternalPage({
                         </span>
                       </td>
                       <td className="px-3 py-2.5 font-semibold text-slate-900">
-                        {person.full_name || <span className="text-slate-300">—</span>}
+                        <div>{person.full_name || <span className="text-slate-300">—</span>}</div>
+                        {portfolioCount >= 2 && (
+                          <span className="mt-0.5 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                            {portfolioCount} Properties
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-2.5">
                         <div className="flex flex-col gap-0.5">

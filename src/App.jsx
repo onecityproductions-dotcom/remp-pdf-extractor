@@ -36,7 +36,11 @@ function isLeadComplete(record) {
   return Boolean(p.email && p.phone);
 }
 
-const REMP_INTERNAL_PROFILES = new Set(['Absentee Homeowner', 'BPO & REO Sources']);
+const REMP_INTERNAL_PROFILES = new Set([
+  'Absentee Homeowner',
+  'BPO & REO Sources',
+  'Commercial / Multifamily',
+]);
 
 function isRempInternalLead(record) {
   return REMP_INTERNAL_PROFILES.has(record?.meta_data?.profile_id);
