@@ -51,7 +51,9 @@ const TELECOM_PROFILES = new Set([
   'Move-In / Residential Fiber & 5G',
   'B2B Field-Crew & Storefront',
   'Business Expansion / New LLC',
+  'New Business / LLC Telecom',
   'Commercial Lease / New Tenant',
+  'Commercial / MDU Telecom',
 ]);
 
 function isTelecomLead(record) {
@@ -665,6 +667,7 @@ export default function App() {
         ) : activePage === 'telecom' ? (
           <TelecomDeskPage
             telecomRecords={telecomCollectedLeads}
+            allRecords={results}
             pendingCount={telecomPendingCount}
             setAllRecords={setResults}
             onLoadSupabaseLeads={handleMergeSupabaseLeads}
