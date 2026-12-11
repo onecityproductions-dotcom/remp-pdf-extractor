@@ -15,6 +15,7 @@ import {
 import { isSupabaseConfigured, pushRecordsToSupabase } from '../lib/supabaseClient';
 import { exportRecordsToCsv } from '../utils/csvExport';
 import { INDUSTRIES } from '../config/industries';
+import TpsQuickLookup from './TpsQuickLookup';
 
 export default function ResultsTable({
   records,
@@ -522,6 +523,7 @@ export default function ResultsTable({
                             {person.phone}
                           </a>
                         )}
+                        <TpsQuickLookup record={record} setRecords={setRecords} />
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-slate-700">

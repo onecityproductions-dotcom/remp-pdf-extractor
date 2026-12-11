@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Papa from 'papaparse';
 import PartnerHandoffBar from './PartnerHandoffBar';
+import TpsQuickLookup from './TpsQuickLookup';
 import {
   fetchLeadsFromSupabase,
   isSupabaseConfigured,
@@ -613,6 +614,7 @@ export default function SolarDeskPage({
                       <td className="py-3 pr-4 align-top">
                         <div className="font-semibold text-slate-800">{p.phone || '—'}</div>
                         <div className="text-[11px] text-slate-500">{p.email || '—'}</div>
+                        <TpsQuickLookup record={rec} setRecords={setAllRecords} />
                       </td>
                       <td className="py-3 pr-4 align-top text-slate-700">
                         {[prop.street_address, prop.city, prop.state, prop.zip_code]

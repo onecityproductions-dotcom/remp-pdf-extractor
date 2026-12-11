@@ -168,6 +168,30 @@ export async function updateTelecomLeadsInSupabase(leadIds, { telecomStatus, ass
 }
 
 /**
+ * Update a lead's phone and/or email in `scraped_leads` after manual lookup / enrichment.
+ */
+export async function updateLeadContactInSupabase(leadId, { phone, email } = {}) {
+  if (!supabase || !leadId) return false;
+  const cleanPhone = typeof phone === 'string' ? phone.trim() : '';
+  const cleanEmail = typeof email === 'string' ? email.trim() : '';
+  const payload = {
+    phone: cleanPhone || null,
+    email: cleanEmail || null,
+    enriched_at: new Date().toISOString(),
+  };
+  if (cleanPhone && cleanEmail) {
+    payload.enrichment_status = 'Enriched';
+  } else if (cleanPhone || cleanEmail) {
+    payload.enrichment_status = 'Partial';
+  }
+  const { error } = await supabase.from('scraped_leads').update(payload).eq('id', leadId);
+  if (error) {
+    throw new Error(`Failed to update lead contact: ${error.message}`);
+  }
+  return true;
+}
+
+/**
  * Bulk-insert Hillsborough County sales comps (from downloads.hcpafl.org CSV) into `hcpa_sales_comps`.
  */
 export async function importHcpaCompsToSupabase(rows) {

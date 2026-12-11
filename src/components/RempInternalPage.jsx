@@ -32,6 +32,7 @@ import {
 } from '../lib/supabaseClient';
 import { exportRecordsToCsv } from '../utils/csvExport';
 import IceBreakerModal from './IceBreakerModal';
+import TpsQuickLookup from './TpsQuickLookup';
 
 export default function RempInternalPage({
   rempRecords,
@@ -1019,6 +1020,7 @@ export default function RempInternalPage({
                               {person.phone}
                             </a>
                           )}
+                          <TpsQuickLookup record={record} setRecords={setAllRecords} />
                         </div>
                       </td>
                       <td className="px-3 py-2.5 text-slate-700">
