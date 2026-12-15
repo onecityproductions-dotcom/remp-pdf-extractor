@@ -1,5 +1,5 @@
 /**
- * REMP Mail Merge — Google Apps Script for remprentals@gmail.com
+ * REMP Mail Merge — Google Apps Script for the sending Gmail account (bridgepointconcierge@gmail.com)
  *
  * What it does:
  *  1. doPost(): the Icebreaker worker POSTs each email here; it is sent from this Gmail account
@@ -7,7 +7,7 @@
  *  2. scanInbox(): runs every 10 minutes. Any reply from a contact, any bounce, and any "stop/unsubscribe"
  *     reply is reported back to Supabase so the engine halts outreach to that person immediately.
  *
- * Setup (one time, signed in as remprentals@gmail.com):
+ * Setup (one time, signed in as the sending Gmail account):
  *  1. script.google.com → New project → paste this file.
  *  2. Project Settings → Script Properties → add:
  *       REMP_SHARED_SECRET   = (a long random string; paste the same value in Command Center → Settings)
