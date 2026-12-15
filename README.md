@@ -1,35 +1,35 @@
-# REMP Batch PDF Extractor
+# REMP Lead Command Center
 
-Full-stack batch PDF data extraction web application for **Real Estate Management Partners (REMP)** built with **React (Vite)**, **Tailwind CSS**, **Netlify Functions**, and **Supabase**.
+Daily lead collection & icebreaker warm-up engine for **Real Estate Management Partners**, **Feel Great Real Estate**,
+**Lend OS** and vetted Tampa Bay trade partners (Hillsborough, Pinellas, Pasco).
 
-## Features
+**Loop:** Ingest → Deduplicate & group by contact → Tag across 8 verticals → Enrichment queue → Autonomous Icebreaker (ON/OFF) → Reply triage → Owners Deck handoff.
 
-- **Batch File Uploader (up to 1,000 PDFs):** Drag-and-drop bulk uploader with automatic chunking, bounded concurrency (`3` parallel requests, max `3` files / `3.5 MB` per request), real-time progress bar, status filters, and cancellation.
-- **Configurable Extraction Profiles:** Switch between `Realtor / Stale Listing`, `Absentee Homeowner`, or a `Custom Profile`, plus add/remove custom extraction fields on the fly.
-- **Serverless PDF + LLM Pipeline (`netlify/functions/parse-pdfs.js`):** Extracts raw text with `pdf-parse` and structures records using Gemini (`@google/genai` with `gemini-4-hydrogen`) or OpenAI (`gpt-4o-mini`), enforcing the strict REMP JSON schema.
-- **Data Preview, Supabase Sync & CSV Fallback:** Search and filter extracted records, inspect raw JSON payloads, push records in batches to Supabase, or download a flattened CSV file.
+## Verticals
+`property_management` · `buying` · `selling` · `loans` · `roofing` · `plumbing` · `solar` · `home_security`
 
-## Local Development
+Auto-tags on ingest: 90+ DOM → property_management · built before 1990 → plumbing · sold in last 180 days → home_security + solar.
 
-1. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+## Architecture
+| Piece | Where |
+|---|---|
+| React + Tailwind UI (staff sign-in) | `src/` → Netlify |
+| AI PDF/image/text extraction (staff-only) | `netlify/functions/parse-pdfs.js` |
+| Schema, RLS, engine RPCs | `supabase/migrations/001–003` (applied) |
+| Icebreaker worker | `supabase/functions/run-icebreaker-worker` (pg_cron every 15 min, weekdays; only while the switch is ON; enforces 8:30–4:30 ET in code) |
+| Reply/bounce/unsubscribe intake | `supabase/functions/mail-events` |
+| Gmail sender + inbox scanner | `google-apps-script/remp_mail_merge.js` (deploy from remprentals@gmail.com) |
 
-2. **Configure environment variables:**
-   Copy `.env.example` to `.env` and fill in your keys:
-   - `GEMINI_API_KEY` or `OPENAI_API_KEY` (for `netlify/functions/parse-pdfs.js`)
-   - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (for Supabase sync)
+## Safety rails
+- Master switch in `system_settings`; daily cap (≤100), cooldown days, weekday send window.
+- One email per contact, listing all of their queued properties for that vertical.
+- Reply → contact halted instantly. "stop"/unsubscribe link → Do-Not-Contact + global `suppression_list`. Bounce → back to enrichment.
+- Every email carries the business mailing address and an unsubscribe link (CAN-SPAM). The worker refuses to send without an address.
+- Test inbox mode: every email goes to your own inbox and no leads are consumed.
+- Lead tables are readable only by active rows in `staff`.
 
-3. **Create the Supabase table:**
-   Run the SQL in `supabase/schema.sql` inside your Supabase project's **SQL Editor**.
-
-4. **Run with Netlify Dev** (emulates both Vite and `/.netlify/functions/parse-pdfs`):
-   ```bash
-   npx netlify-cli dev
-   ```
-
-## Deployment to Netlify
-
-1. Push this directory to a Git repository or deploy via `netlify deploy --prod`.
-2. Set `GEMINI_API_KEY` (or `OPENAI_API_KEY`), `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY` in **Site configuration → Environment variables**.
+## Go-live checklist
+1. Settings → enter the business **mailing address**.
+2. Deploy `google-apps-script/remp_mail_merge.js` (instructions at top of file) → paste the /exec URL + shared secret in Settings.
+3. Settings → set a **test inbox** → "Run one batch now" → check the emails → clear the test inbox.
+4. Flip **Icebreaker ON**.

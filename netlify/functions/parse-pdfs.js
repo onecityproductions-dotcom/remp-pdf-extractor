@@ -443,12 +443,36 @@ async function parseIncomingRequest(req) {
   return { files, rawTextInput: null, profile, profileGuidance, customFields };
 }
 
+async function requireStaffSession(req) {
+  const url = getEnv('SUPABASE_URL') || getEnv('VITE_SUPABASE_URL');
+  const anon = getEnv('SUPABASE_ANON_KEY') || getEnv('VITE_SUPABASE_ANON_KEY');
+  const auth = req.headers.get('authorization') || '';
+  if (!url || !anon || !/^Bearer\s+\S+/i.test(auth)) return false;
+  const res = await fetch(`${url.replace(/\/$/, '')}/auth/v1/user`, {
+    headers: { apikey: anon, Authorization: auth },
+  });
+  if (!res.ok) return false;
+  const user = await res.json().catch(() => null);
+  if (!user?.id) return false;
+  // Confirm the signed-in user is active REMP staff (RLS on staff lets users read their own row)
+  const staffRes = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/is_active_staff`, {
+    method: 'POST',
+    headers: { apikey: anon, Authorization: auth, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  return staffRes.ok && (await staffRes.json().catch(() => false)) === true;
+}
+
 export default async (req) => {
   if (req.method !== 'POST') {
     return Response.json(
       { error: 'Method not allowed. Use POST with multipart/form-data or JSON.' },
       { status: 405 }
     );
+  }
+
+  if (!(await requireStaffSession(req))) {
+    return Response.json({ error: 'Sign in to the REMP Command Center to extract documents.' }, { status: 401 });
   }
 
   try {

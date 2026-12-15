@@ -44,6 +44,7 @@ export async function processPdfBatch({
   signal,
   onItemStatus,
   onResults,
+  accessToken,
 }) {
   const chunks = buildChunks(items);
   let chunkIndex = 0;
@@ -73,6 +74,7 @@ export async function processPdfBatch({
         const response = await fetch(ENDPOINT, {
           method: 'POST',
           body: formData,
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
           signal,
         });
 
